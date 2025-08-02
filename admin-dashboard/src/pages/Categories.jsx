@@ -1,0 +1,334 @@
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  PlusIcon,
+  MagnifyingGlassIcon,
+  PencilIcon,
+  TrashIcon,
+  EyeIcon,
+  ChevronRightIcon,
+  ChevronDownIcon,
+  FolderIcon,
+} from '@heroicons/react/24/outline';
+import { formatDate, getStatusColor } from '../utils/helpers';
+import api from '../services/api';
+import toast from 'react-hot-toast';
+
+const Categories = () => {
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [expandedCategories, setExpandedCategories] = useState(new Set());
+  const [selectedCategories, setSelectedCategories] = useState([]);
+  const [showFilters, setShowFilters] = useState(false);
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  const fetchCategories = async () => {
+    setLoading(true);
+    try {
+      const response = await api.get('/categories');
+      // Ensure we always have an array, even if API returns null/undefined
+      setCategories(Array.isArray(response.data?.data) ? response.data.data : []);
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+      toast.error('Failed to fetch categories');
+      // Set empty array on error to prevent map errors
+      setCategories([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDelete = async (categoryId) => {
+    if (!window.confirm('Are you sure you want to delete this category?')) {
+      return;
+    }
+
+    try {
+      await api.delete(`/categories/${categoryId}`);
+      toast.success('Category deleted successfully');
+      fetchCategories();
+    } catch (error) {
+      console.error('Error deleting category:', error);
+      toast.error('Failed to delete category');
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedCategories.length === 0) {
+      toast.error('Please select categories to delete');
+      return;
+    }
+
+    if (!window.confirm(`Are you sure you want to delete ${selectedCategories.length} categories?`)) {
+      return;
+    }
+
+    try {
+      await api.delete('/categories/bulk', { data: { ids: selectedCategories } });
+      toast.success('Categories deleted successfully');
+      setSelectedCategories([]);
+      fetchCategories();
+    } catch (error) {
+      console.error('Error deleting categories:', error);
+      toast.error('Failed to delete categories');
+    }
+  };
+
+  const handleSelectAll = (checked) => {
+    if (checked) {
+      setSelectedCategories(categories.map(c => c.id));
+    } else {
+      setSelectedCategories([]);
+    }
+  };
+
+  const handleSelectCategory = (categoryId, checked) => {
+    if (checked) {
+      setSelectedCategories(prev => [...prev, categoryId]);
+    } else {
+      setSelectedCategories(prev => prev.filter(id => id !== categoryId));
+    }
+  };
+
+  const toggleExpanded = (categoryId) => {
+    const newExpanded = new Set(expandedCategories);
+    if (newExpanded.has(categoryId)) {
+      newExpanded.delete(categoryId);
+    } else {
+      newExpanded.add(categoryId);
+    }
+    setExpandedCategories(newExpanded);
+  };
+
+  const getStatusBadge = (status) => {
+    const colors = getStatusColor(status);
+    return (
+      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${colors.bg} ${colors.text}`}>
+        {status}
+      </span>
+    );
+  };
+
+  const renderCategoryTree = (categoryList, level = 0) => {
+    return categoryList
+      .filter(category => 
+        !searchTerm || 
+        category.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        category.description?.toLowerCase().includes(searchTerm.toLowerCase())
+      )
+      .map((category) => {
+        const hasChildren = category.children && category.children.length > 0;
+        const isExpanded = expandedCategories.has(category.id);
+        const isSelected = selectedCategories.includes(category.id);
+
+        return (
+          <div key={category.id}>
+            <div 
+              className={`flex items-center justify-between p-4 hover:bg-gray-50 border-b border-gray-100 ${
+                level > 0 ? 'ml-' + (level * 4) : ''
+              }`}
+            >
+              <div className="flex items-center space-x-3">
+                <input
+                  type="checkbox"
+                  checked={isSelected}
+                  onChange={(e) => handleSelectCategory(category.id, e.target.checked)}
+                  className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                />
+                
+                {hasChildren && (
+                  <button
+                    onClick={() => toggleExpanded(category.id)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    {isExpanded ? (
+                      <ChevronDownIcon className="h-4 w-4" />
+                    ) : (
+                      <ChevronRightIcon className="h-4 w-4" />
+                    )}
+                  </button>
+                )}
+                
+                <FolderIcon className="h-5 w-5 text-gray-400" />
+                
+                <div className="flex-1">
+                  <div className="flex items-center space-x-2">
+                    <h3 className="text-sm font-medium text-gray-900">
+                      {category.name}
+                    </h3>
+                    {getStatusBadge(category.isActive ? 'active' : 'inactive')}
+                  </div>
+                  {category.description && (
+                    <p className="text-sm text-gray-500 mt-1">
+                      {category.description}
+                    </p>
+                  )}
+                  <div className="flex items-center space-x-4 mt-2 text-xs text-gray-500">
+                    <span>{category.products?.length || 0} products</span>
+                    <span>Created {formatDate(category.createdAt)}</span>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="flex items-center space-x-2">
+                <Link
+                  to={`/categories/${category.id}`}
+                  className="text-primary-600 hover:text-primary-900"
+                >
+                  <EyeIcon className="h-4 w-4" />
+                </Link>
+                <Link
+                  to={`/categories/${category.id}/edit`}
+                  className="text-gray-600 hover:text-gray-900"
+                >
+                  <PencilIcon className="h-4 w-4" />
+                </Link>
+                <button
+                  onClick={() => handleDelete(category.id)}
+                  className="text-red-600 hover:text-red-900"
+                >
+                  <TrashIcon className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            
+            {hasChildren && isExpanded && (
+              <div className="border-l border-gray-200 ml-4">
+                {renderCategoryTree(category.children, level + 1)}
+              </div>
+            )}
+          </div>
+        );
+      });
+  };
+
+  const buildCategoryTree = (flatCategories) => {
+    const categoryMap = {};
+    const rootCategories = [];
+
+    // Create a map of all categories
+    flatCategories.forEach(category => {
+      categoryMap[category.id] = { ...category, children: [] };
+    });
+
+    // Build the tree structure
+    flatCategories.forEach(category => {
+      if (category.parentId && categoryMap[category.parentId]) {
+        categoryMap[category.parentId].children.push(categoryMap[category.id]);
+      } else {
+        rootCategories.push(categoryMap[category.id]);
+      }
+    });
+
+    return rootCategories;
+  };
+
+  const categoryTree = buildCategoryTree(categories);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Categories</h1>
+          <p className="mt-1 text-sm text-gray-600">
+            Manage your product categories
+          </p>
+        </div>
+        <div className="mt-4 sm:mt-0 flex space-x-3">
+          <button
+            onClick={() => setShowFilters(!showFilters)}
+            className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+          >
+            <MagnifyingGlassIcon className="h-4 w-4 mr-2" />
+            Search
+          </button>
+          <Link
+            to="/categories/new"
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
+          >
+            <PlusIcon className="h-4 w-4 mr-2" />
+            Add Category
+          </Link>
+        </div>
+      </div>
+
+      {/* Search */}
+      {showFilters && (
+        <div className="bg-white p-4 rounded-lg border border-gray-200">
+          <div className="relative">
+            <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search categories..."
+              className="pl-10 block w-full border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Actions */}
+      {selectedCategories.length > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-blue-700">
+              {selectedCategories.length} category(ies) selected
+            </span>
+            <div className="flex space-x-2">
+              <button
+                onClick={handleBulkDelete}
+                className="inline-flex items-center px-3 py-1.5 border border-red-300 rounded-md text-sm font-medium text-red-700 bg-white hover:bg-red-50"
+              >
+                <TrashIcon className="h-4 w-4 mr-1" />
+                Delete Selected
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Categories List */}
+      <div className="bg-white shadow rounded-lg overflow-hidden">
+        <div className="border-b border-gray-200 px-6 py-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-medium text-gray-900">All Categories</h3>
+            <div className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                checked={selectedCategories.length === categories.length && categories.length > 0}
+                onChange={(e) => handleSelectAll(e.target.checked)}
+                className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              />
+              <span className="text-sm text-gray-500">Select All</span>
+            </div>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="p-8 text-center">
+            <div className="flex items-center justify-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+              <span className="ml-2 text-gray-500">Loading categories...</span>
+            </div>
+          </div>
+        ) : !Array.isArray(categories) || categories.length === 0 ? (
+          <div className="p-8 text-center text-gray-500">
+            No categories found
+          </div>
+        ) : (
+          <div className="divide-y divide-gray-200">
+            {renderCategoryTree(categoryTree)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default Categories; 

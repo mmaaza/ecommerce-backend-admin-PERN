@@ -123,6 +123,24 @@ export const getUserRoleColor = (role) => {
   return roleColors[role.toLowerCase()] || 'bg-gray-100 text-gray-800';
 };
 
+// Get status color for general status badges
+export const getStatusColor = (status) => {
+  const statusColors = {
+    active: { bg: 'bg-green-100', text: 'text-green-800' },
+    inactive: { bg: 'bg-gray-100', text: 'text-gray-800' },
+    pending: { bg: 'bg-yellow-100', text: 'text-yellow-800' },
+    processing: { bg: 'bg-blue-100', text: 'text-blue-800' },
+    shipped: { bg: 'bg-purple-100', text: 'text-purple-800' },
+    delivered: { bg: 'bg-green-100', text: 'text-green-800' },
+    cancelled: { bg: 'bg-red-100', text: 'text-red-800' },
+    draft: { bg: 'bg-gray-100', text: 'text-gray-800' },
+    verified: { bg: 'bg-green-100', text: 'text-green-800' },
+    unverified: { bg: 'bg-yellow-100', text: 'text-yellow-800' },
+  };
+  
+  return statusColors[status.toLowerCase()] || { bg: 'bg-gray-100', text: 'text-gray-800' };
+};
+
 // Debounce function
 export const debounce = (func, wait) => {
   let timeout;
