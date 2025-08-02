@@ -171,9 +171,9 @@ const Dashboard = () => {
               <div className="text-sm">
                 <div className="flex items-center">
                   {stat.changeType === 'increase' ? (
-                    <TrendingUpIcon className="h-4 w-4 text-green-400" />
+                    <ArrowTrendingUpIcon className="h-4 w-4 text-green-400" />
                   ) : (
-                    <TrendingDownIcon className="h-4 w-4 text-red-400" />
+                    <ArrowTrendingDownIcon className="h-4 w-4 text-red-400" />
                   )}
                   <span
                     className={`ml-2 font-medium ${
