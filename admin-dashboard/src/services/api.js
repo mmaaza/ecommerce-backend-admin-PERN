@@ -30,10 +30,10 @@ api.interceptors.response.use(
   },
   (error) => {
     if (error.response?.status === 401) {
-      // Token expired or invalid
+      // Token expired or invalid - clear tokens but don't redirect automatically
+      // Let the components handle the redirect using React Router
       localStorage.removeItem(process.env.REACT_APP_JWT_STORAGE_KEY || 'ecommerce_admin_token');
       localStorage.removeItem(process.env.REACT_APP_REFRESH_TOKEN_KEY || 'ecommerce_admin_refresh_token');
-      window.location.href = '/login';
     }
     return Promise.reject(error);
   }
