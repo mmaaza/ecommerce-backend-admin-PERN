@@ -1,7 +1,7 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
 const { Order, OrderItem, Product, ProductVariant, User, Address } = require('../models');
-const { authenticate, requireCustomer } = require('../middleware/auth');
+const { authenticate, requireAdmin } = require('../middleware/auth');
 const { sequelize } = require('../config/database');
 
 const router = express.Router();
@@ -130,11 +130,21 @@ router.get('/', authenticate, async (req, res) => {
 router.get('/:id', authenticate, async (req, res) => {
   try {
     const { id } = req.params;
-    const userId = req.user.id;
+    
+    // Build where clause - admins can view any order, customers only their own
+    const where = { id };
+    if (req.user.role !== 'admin') {
+      where.userId = req.user.id;
+    }
 
     const order = await Order.findOne({
-      where: { id, userId },
+      where,
       include: [
+        {
+          model: User,
+          as: 'user',
+          attributes: ['id', 'firstName', 'lastName', 'email']
+        },
         {
           model: OrderItem,
           as: 'items',
@@ -326,12 +336,63 @@ router.post('/', authenticate, [
 });
 
 /**
+ * @route   PATCH /api/orders/bulk/status
+ * @desc    Update multiple orders status (Admin only)
+ * @access  Private (Admin)
+ */
+router.patch('/bulk/status', authenticate, requireAdmin, [
+  body('orderIds').isArray({ min: 1 }).withMessage('At least one order ID is required'),
+  body('status').isIn(['pending', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded']).withMessage('Invalid status')
+], async (req, res) => {
+  try {
+    // Check for validation errors
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Validation Error',
+        details: errors.array()
+      });
+    }
+
+    const { orderIds, status } = req.body;
+
+    // Update all orders
+    const updateData = { status };
+    
+    if (status === 'shipped') {
+      updateData.shippedAt = new Date();
+    } else if (status === 'delivered') {
+      updateData.deliveredAt = new Date();
+    }
+
+    const [updatedCount] = await Order.update(updateData, {
+      where: {
+        id: orderIds
+      }
+    });
+
+    res.json({
+      success: true,
+      message: `Updated ${updatedCount} orders successfully`,
+      data: { updatedCount }
+    });
+  } catch (error) {
+    console.error('Bulk update order status error:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to update orders status'
+    });
+  }
+});
+
+/**
  * @route   PATCH /api/orders/:id/status
  * @desc    Update order status (Admin only)
  * @access  Private (Admin)
  */
-router.patch('/:id/status', authenticate, requireCustomer, [
-  body('status').isIn(['pending', 'processing', 'shipped', 'delivered', 'cancelled']).withMessage('Invalid status')
+router.patch('/:id/status', authenticate, requireAdmin, [
+  body('status').isIn(['pending', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded']).withMessage('Invalid status')
 ], async (req, res) => {
   try {
     // Check for validation errors
@@ -411,57 +472,6 @@ router.get('/:id/tracking', authenticate, async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Failed to get order tracking'
-    });
-  }
-});
-
-/**
- * @route   PATCH /api/orders/bulk/status
- * @desc    Update multiple orders status (Admin only)
- * @access  Private (Admin)
- */
-router.patch('/bulk/status', authenticate, requireCustomer, [
-  body('orderIds').isArray({ min: 1 }).withMessage('At least one order ID is required'),
-  body('status').isIn(['pending', 'processing', 'shipped', 'delivered', 'cancelled']).withMessage('Invalid status')
-], async (req, res) => {
-  try {
-    // Check for validation errors
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        success: false,
-        error: 'Validation Error',
-        details: errors.array()
-      });
-    }
-
-    const { orderIds, status } = req.body;
-
-    // Update all orders
-    const updateData = { status };
-    
-    if (status === 'shipped') {
-      updateData.shippedAt = new Date();
-    } else if (status === 'delivered') {
-      updateData.deliveredAt = new Date();
-    }
-
-    const [updatedCount] = await Order.update(updateData, {
-      where: {
-        id: orderIds
-      }
-    });
-
-    res.json({
-      success: true,
-      message: `Updated ${updatedCount} orders successfully`,
-      data: { updatedCount }
-    });
-  } catch (error) {
-    console.error('Bulk update order status error:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to update orders status'
     });
   }
 });

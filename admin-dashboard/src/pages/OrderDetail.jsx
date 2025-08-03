@@ -15,14 +15,13 @@ const OrderDetail = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
 
-
-
   const statusConfig = {
     pending: { label: 'Pending', color: 'bg-yellow-100 text-yellow-800', icon: ClockIcon },
     processing: { label: 'Processing', color: 'bg-blue-100 text-blue-800', icon: PencilIcon },
     shipped: { label: 'Shipped', color: 'bg-purple-100 text-purple-800', icon: TruckIcon },
     delivered: { label: 'Delivered', color: 'bg-green-100 text-green-800', icon: CheckCircleIcon },
-    cancelled: { label: 'Cancelled', color: 'bg-red-100 text-red-800', icon: ExclamationTriangleIcon }
+    cancelled: { label: 'Cancelled', color: 'bg-red-100 text-red-800', icon: ExclamationTriangleIcon },
+    refunded: { label: 'Refunded', color: 'bg-gray-100 text-gray-800', icon: ExclamationTriangleIcon }
   };
 
   const paymentStatusConfig = {
@@ -88,6 +87,7 @@ const OrderDetail = () => {
   };
 
   const formatDate = (dateString) => {
+    if (!dateString) return 'Not available';
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
@@ -128,8 +128,8 @@ const OrderDetail = () => {
     );
   }
 
-  const currentStatus = statusConfig[order.status];
-  const currentPaymentStatus = paymentStatusConfig[order.paymentStatus];
+  const currentStatus = statusConfig[order.status] || statusConfig.pending;
+  const currentPaymentStatus = paymentStatusConfig[order.paymentStatus] || paymentStatusConfig.pending;
 
   return (
     <div className="space-y-6">
@@ -187,6 +187,7 @@ const OrderDetail = () => {
               <option value="shipped">Shipped</option>
               <option value="delivered">Delivered</option>
               <option value="cancelled">Cancelled</option>
+              <option value="refunded">Refunded</option>
             </select>
           </div>
         </div>
@@ -227,7 +228,7 @@ const OrderDetail = () => {
             </div>
             <div className="ml-4">
               <p className="text-sm font-medium text-gray-600">Items</p>
-              <p className="text-2xl font-bold text-gray-900">{order.items.length}</p>
+              <p className="text-2xl font-bold text-gray-900">{order.items?.length || 0}</p>
               <p className="text-sm text-gray-500">products</p>
             </div>
           </div>
@@ -240,7 +241,9 @@ const OrderDetail = () => {
             </div>
             <div className="ml-4">
               <p className="text-sm font-medium text-gray-600">Shipping</p>
-              <p className="text-lg font-semibold text-gray-900 capitalize">{order.shippingMethod}</p>
+              <p className="text-lg font-semibold text-gray-900 capitalize">
+                {order.shippingMethod || 'Standard'}
+              </p>
             </div>
           </div>
         </div>
@@ -285,7 +288,7 @@ const OrderDetail = () => {
                     </div>
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Phone</dt>
-                      <dd className="text-sm text-gray-900">{order.user?.phone}</dd>
+                      <dd className="text-sm text-gray-900">{order.user?.phone || 'Not provided'}</dd>
                     </div>
                   </dl>
                 </div>
@@ -350,7 +353,7 @@ const OrderDetail = () => {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {order.items.map((item) => (
+                    {order.items?.map((item) => (
                       <tr key={item.id}>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
@@ -412,7 +415,7 @@ const OrderDetail = () => {
                   <dl className="space-y-3">
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Method</dt>
-                      <dd className="text-sm text-gray-900 capitalize">Standard</dd>
+                      <dd className="text-sm text-gray-900 capitalize">{order.shippingMethod || 'Standard'}</dd>
                     </div>
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Cost</dt>
@@ -424,7 +427,11 @@ const OrderDetail = () => {
                     </div>
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Shipped At</dt>
-                      <dd className="text-sm text-gray-900">{order.shippedAt ? formatDate(order.shippedAt) : 'Not shipped yet'}</dd>
+                      <dd className="text-sm text-gray-900">{formatDate(order.shippedAt)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500">Delivered At</dt>
+                      <dd className="text-sm text-gray-900">{formatDate(order.deliveredAt)}</dd>
                     </div>
                   </dl>
                 </div>
@@ -453,6 +460,10 @@ const OrderDetail = () => {
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Amount</dt>
                       <dd className="text-sm text-gray-900">{formatCurrency(order.total)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500">Currency</dt>
+                      <dd className="text-sm text-gray-900">{order.currency}</dd>
                     </div>
                   </dl>
                 </div>
@@ -496,28 +507,76 @@ const OrderDetail = () => {
                     <p className="text-sm text-gray-500">{formatDate(order.createdAt)}</p>
                   </div>
                 </div>
-                <div className="flex items-start space-x-3">
-                  <div className="flex-shrink-0">
-                    <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                      <CreditCardIcon className="h-5 w-5 text-blue-600" />
+                
+                {order.paymentStatus === 'paid' && (
+                  <div className="flex items-start space-x-3">
+                    <div className="flex-shrink-0">
+                      <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                        <CreditCardIcon className="h-5 w-5 text-blue-600" />
+                      </div>
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-900">Payment received</p>
+                      <p className="text-sm text-gray-500">{formatDate(order.createdAt)}</p>
                     </div>
                   </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-gray-900">Payment received</p>
-                    <p className="text-sm text-gray-500">{formatDate(order.createdAt)}</p>
-                  </div>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <div className="flex-shrink-0">
-                    <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
-                      <PencilIcon className="h-5 w-5 text-purple-600" />
+                )}
+
+                {order.status === 'processing' && (
+                  <div className="flex items-start space-x-3">
+                    <div className="flex-shrink-0">
+                      <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
+                        <PencilIcon className="h-5 w-5 text-purple-600" />
+                      </div>
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-900">Order processing</p>
+                      <p className="text-sm text-gray-500">{formatDate(order.updatedAt)}</p>
                     </div>
                   </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-gray-900">Order processing</p>
-                    <p className="text-sm text-gray-500">{formatDate(order.updatedAt)}</p>
+                )}
+
+                {order.status === 'shipped' && (
+                  <div className="flex items-start space-x-3">
+                    <div className="flex-shrink-0">
+                      <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
+                        <TruckIcon className="h-5 w-5 text-purple-600" />
+                      </div>
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-900">Order shipped</p>
+                      <p className="text-sm text-gray-500">{formatDate(order.shippedAt)}</p>
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {order.status === 'delivered' && (
+                  <div className="flex items-start space-x-3">
+                    <div className="flex-shrink-0">
+                      <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+                        <CheckCircleIcon className="h-5 w-5 text-green-600" />
+                      </div>
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-900">Order delivered</p>
+                      <p className="text-sm text-gray-500">{formatDate(order.deliveredAt)}</p>
+                    </div>
+                  </div>
+                )}
+
+                {order.status === 'cancelled' && (
+                  <div className="flex items-start space-x-3">
+                    <div className="flex-shrink-0">
+                      <div className="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center">
+                        <ExclamationTriangleIcon className="h-5 w-5 text-red-600" />
+                      </div>
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-900">Order cancelled</p>
+                      <p className="text-sm text-gray-500">{formatDate(order.updatedAt)}</p>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
