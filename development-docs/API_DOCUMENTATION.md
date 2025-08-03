@@ -741,6 +741,730 @@ X-Session-ID: <session-id> (for guest carts)
 
 ---
 
+## Payment Endpoints
+
+### 1. Process Payment
+**POST** `/payments/process`
+
+Process payment for an order.
+
+**Headers:**
+```
+Authorization: Bearer <jwt-token>
+```
+
+**Request Body:**
+```json
+{
+  "orderId": "uuid",
+  "paymentMethod": "cod",
+  "paymentData": {
+    "cardNumber": "4111111111111111",
+    "expiryDate": "12/25",
+    "cvv": "123"
+  }
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Payment processed successfully",
+  "data": {
+    "orderId": "uuid",
+    "paymentStatus": "paid",
+    "transactionId": "CC_1234567890_abc123",
+    "paymentMethod": "credit_card"
+  }
+}
+```
+
+### 2. Confirm COD Payment (Admin Only)
+**POST** `/payments/cod/confirm`
+
+Confirm cash on delivery payment.
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Request Body:**
+```json
+{
+  "orderId": "uuid",
+  "receivedAmount": 150.00,
+  "notes": "Payment received in cash"
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "COD payment confirmed successfully",
+  "data": {
+    "orderId": "uuid",
+    "receivedAmount": 150.00,
+    "expectedAmount": 150.00,
+    "change": 0.00
+  }
+}
+```
+
+### 3. Get Payment Methods
+**GET** `/payments/methods`
+
+Get available payment methods.
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "cod",
+      "name": "Cash on Delivery",
+      "description": "Pay when you receive your order",
+      "icon": "💰",
+      "enabled": true,
+      "requiresOnlinePayment": false,
+      "processingTime": "immediate",
+      "fees": 0,
+      "minAmount": 0,
+      "maxAmount": 10000
+    },
+    {
+      "id": "credit_card",
+      "name": "Credit Card",
+      "description": "Pay securely with your credit card",
+      "icon": "💳",
+      "enabled": true,
+      "requiresOnlinePayment": true,
+      "processingTime": "instant",
+      "fees": 2.5,
+      "minAmount": 1,
+      "maxAmount": 50000
+    }
+  ]
+}
+```
+
+### 4. Get Payment Information
+**GET** `/payments/orders/:orderId`
+
+Get payment information for an order.
+
+**Headers:**
+```
+Authorization: Bearer <jwt-token>
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "orderId": "uuid",
+    "orderNumber": "ORD-20240101-0001",
+    "total": "150.00",
+    "currency": "USD",
+    "paymentStatus": "paid",
+    "paymentMethod": "cod",
+    "createdAt": "2024-01-01T00:00:00.000Z",
+    "updatedAt": "2024-01-01T00:00:00.000Z"
+  }
+}
+```
+
+### 5. Process Refund (Admin Only)
+**POST** `/payments/refund`
+
+Process refund for an order.
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Request Body:**
+```json
+{
+  "orderId": "uuid",
+  "refundAmount": 150.00,
+  "reason": "Customer requested refund",
+  "refundMethod": "original_payment"
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Refund processed successfully",
+  "data": {
+    "orderId": "uuid",
+    "refundAmount": 150.00,
+    "refundMethod": "original_payment",
+    "transactionId": "REFUND_1234567890_abc123"
+  }
+}
+```
+
+---
+
+## Checkout Endpoints
+
+### 1. Calculate Checkout
+**POST** `/checkout/calculate`
+
+Calculate order totals and shipping.
+
+**Headers:**
+```
+Authorization: Bearer <jwt-token>
+```
+
+**Request Body:**
+```json
+{
+  "items": [
+    {
+      "productId": "uuid",
+      "quantity": 2,
+      "variantId": "uuid"
+    }
+  ],
+  "shippingAddress": {
+    "firstName": "John",
+    "lastName": "Doe",
+    "address1": "123 Main St",
+    "city": "New York",
+    "state": "NY",
+    "zipCode": "10001",
+    "country": "US"
+  },
+  "billingAddress": {
+    "firstName": "John",
+    "lastName": "Doe",
+    "address1": "123 Main St",
+    "city": "New York",
+    "state": "NY",
+    "zipCode": "10001",
+    "country": "US"
+  },
+  "couponCode": "SAVE10"
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "productId": "uuid",
+        "variantId": "uuid",
+        "quantity": 2,
+        "price": "75.00",
+        "total": "150.00",
+        "productName": "MacBook Pro",
+        "variantName": "16GB RAM",
+        "sku": "MBP-001-16GB",
+        "weight": "2.1",
+        "image": "https://example.com/image.jpg"
+      }
+    ],
+    "subtotal": 150.00,
+    "taxAmount": 15.00,
+    "shippingAmount": 10.00,
+    "discountAmount": 0.00,
+    "total": 175.00,
+    "totalItems": 2,
+    "currency": "USD"
+  }
+}
+```
+
+### 2. Create Order
+**POST** `/checkout/create-order`
+
+Create order from checkout.
+
+**Headers:**
+```
+Authorization: Bearer <jwt-token>
+```
+
+**Request Body:**
+```json
+{
+  "items": [
+    {
+      "productId": "uuid",
+      "quantity": 2,
+      "variantId": "uuid"
+    }
+  ],
+  "shippingAddress": {
+    "firstName": "John",
+    "lastName": "Doe",
+    "address1": "123 Main St",
+    "city": "New York",
+    "state": "NY",
+    "zipCode": "10001",
+    "country": "US"
+  },
+  "billingAddress": {
+    "firstName": "John",
+    "lastName": "Doe",
+    "address1": "123 Main St",
+    "city": "New York",
+    "state": "NY",
+    "zipCode": "10001",
+    "country": "US"
+  },
+  "paymentMethod": "cod",
+  "notes": "Please deliver after 6 PM",
+  "clearCart": true
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Order created successfully",
+  "data": {
+    "orderId": "uuid",
+    "orderNumber": "ORD-20240101-0001",
+    "total": "175.00",
+    "paymentStatus": "pending",
+    "paymentMethod": "cod"
+  }
+}
+```
+
+### 3. Create Guest Order
+**POST** `/checkout/guest`
+
+Create guest order (without authentication).
+
+**Request Body:**
+```json
+{
+  "items": [
+    {
+      "productId": "uuid",
+      "quantity": 2,
+      "variantId": "uuid"
+    }
+  ],
+  "shippingAddress": {
+    "firstName": "John",
+    "lastName": "Doe",
+    "address1": "123 Main St",
+    "city": "New York",
+    "state": "NY",
+    "zipCode": "10001",
+    "country": "US"
+  },
+  "billingAddress": {
+    "firstName": "John",
+    "lastName": "Doe",
+    "address1": "123 Main St",
+    "city": "New York",
+    "state": "NY",
+    "zipCode": "10001",
+    "country": "US"
+  },
+  "paymentMethod": "cod",
+  "customerEmail": "john@example.com",
+  "customerName": "John Doe",
+  "notes": "Please deliver after 6 PM"
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Guest order created successfully",
+  "data": {
+    "orderId": "uuid",
+    "orderNumber": "ORD-20240101-0001",
+    "total": "175.00",
+    "paymentStatus": "pending",
+    "paymentMethod": "cod"
+  }
+}
+```
+
+### 4. Get Shipping Options
+**GET** `/checkout/shipping-options`
+
+Get available shipping options.
+
+**Query Parameters:**
+- `address` (optional): Shipping address
+- `items` (optional): Order items
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "standard",
+      "name": "Standard Shipping",
+      "description": "5-7 business days",
+      "price": 10.00,
+      "currency": "USD",
+      "estimatedDays": "5-7",
+      "available": true
+    },
+    {
+      "id": "express",
+      "name": "Express Shipping",
+      "description": "2-3 business days",
+      "price": 25.00,
+      "currency": "USD",
+      "estimatedDays": "2-3",
+      "available": true
+    },
+    {
+      "id": "overnight",
+      "name": "Overnight Shipping",
+      "description": "Next business day",
+      "price": 50.00,
+      "currency": "USD",
+      "estimatedDays": "1",
+      "available": true
+    },
+    {
+      "id": "free",
+      "name": "Free Shipping",
+      "description": "Free shipping on orders over $100",
+      "price": 0.00,
+      "currency": "USD",
+      "estimatedDays": "5-7",
+      "available": true,
+      "minOrderAmount": 100.00
+    }
+  ]
+}
+```
+
+### 5. Validate Coupon
+**POST** `/checkout/validate-coupon`
+
+Validate coupon code.
+
+**Request Body:**
+```json
+{
+  "couponCode": "SAVE10",
+  "subtotal": 150.00
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "coupon": {
+      "code": "SAVE10",
+      "type": "percentage",
+      "value": 10,
+      "minOrderAmount": 50,
+      "maxDiscount": 100,
+      "valid": true
+    },
+    "discountAmount": 15.00,
+    "newSubtotal": 135.00
+  }
+}
+```
+
+---
+
+## Analytics Endpoints
+
+### 1. Get Sales Analytics
+**GET** `/analytics/sales`
+
+Get sales analytics (Admin only).
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Query Parameters:**
+- `startDate` (optional): Start date (ISO 8601)
+- `endDate` (optional): End date (ISO 8601)
+- `period` (optional): Period (daily, weekly, monthly, yearly)
+- `groupBy` (optional): Group by (day, week, month, year)
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "period": {
+      "start": "2024-01-01T00:00:00.000Z",
+      "end": "2024-12-31T23:59:59.999Z"
+    },
+    "summary": {
+      "totalOrders": 150,
+      "totalRevenue": 15000.00,
+      "averageOrderValue": 100.00,
+      "minOrderValue": 10.00,
+      "maxOrderValue": 500.00
+    },
+    "salesData": [
+      {
+        "date": "2024-01-01",
+        "orderCount": 5,
+        "totalSales": 500.00,
+        "averageOrderValue": 100.00
+      }
+    ],
+    "paymentMethods": [
+      {
+        "method": "cod",
+        "count": 50,
+        "total": 5000.00
+      },
+      {
+        "method": "credit_card",
+        "count": 100,
+        "total": 10000.00
+      }
+    ]
+  }
+}
+```
+
+### 2. Get Product Analytics
+**GET** `/analytics/products`
+
+Get product performance analytics (Admin only).
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Query Parameters:**
+- `startDate` (optional): Start date (ISO 8601)
+- `endDate` (optional): End date (ISO 8601)
+- `limit` (optional): Number of products (default: 20, max: 100)
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "period": {
+      "start": "2024-01-01T00:00:00.000Z",
+      "end": "2024-12-31T23:59:59.999Z"
+    },
+    "topProducts": [
+      {
+        "productId": "uuid",
+        "product": {
+          "id": "uuid",
+          "name": "MacBook Pro",
+          "slug": "macbook-pro",
+          "price": "1299.99",
+          "sku": "MBP-001"
+        },
+        "totalQuantity": 50,
+        "totalRevenue": 64999.50,
+        "orderCount": 25
+      }
+    ],
+    "lowStockProducts": [
+      {
+        "id": "uuid",
+        "name": "iPhone 15",
+        "slug": "iphone-15",
+        "sku": "IPH-001",
+        "quantity": 5,
+        "price": "999.99"
+      }
+    ],
+    "categoryPerformance": [
+      {
+        "category": {
+          "id": "uuid",
+          "name": "Laptops",
+          "slug": "laptops"
+        },
+        "totalQuantity": 100,
+        "totalRevenue": 129999.00,
+        "orderCount": 50
+      }
+    ]
+  }
+}
+```
+
+### 3. Get Customer Analytics
+**GET** `/analytics/customers`
+
+Get customer analytics (Admin only).
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Query Parameters:**
+- `startDate` (optional): Start date (ISO 8601)
+- `endDate` (optional): End date (ISO 8601)
+- `limit` (optional): Number of customers (default: 20, max: 100)
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "period": {
+      "start": "2024-01-01T00:00:00.000Z",
+      "end": "2024-12-31T23:59:59.999Z"
+    },
+    "topCustomers": [
+      {
+        "userId": "uuid",
+        "user": {
+          "id": "uuid",
+          "firstName": "John",
+          "lastName": "Doe",
+          "email": "john@example.com",
+          "createdAt": "2024-01-01T00:00:00.000Z"
+        },
+        "orderCount": 10,
+        "totalSpent": 5000.00,
+        "averageOrderValue": 500.00,
+        "lastOrderDate": "2024-12-15T00:00:00.000Z"
+      }
+    ],
+    "customerAcquisition": [
+      {
+        "date": "2024-01-01",
+        "newCustomers": 5
+      }
+    ],
+    "customerRetention": {
+      "repeatCustomers": 50,
+      "totalCustomers": 100,
+      "retentionRate": 50.0
+    }
+  }
+}
+```
+
+### 4. Get Dashboard Analytics
+**GET** `/analytics/dashboard`
+
+Get dashboard overview analytics (Admin only).
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "today": {
+      "orders": 5,
+      "revenue": 500.00
+    },
+    "thisMonth": {
+      "orders": 150,
+      "revenue": 15000.00
+    },
+    "lastMonth": {
+      "orders": 120,
+      "revenue": 12000.00
+    },
+    "alerts": {
+      "pendingOrders": 10,
+      "lowStockProducts": 5
+    },
+    "recentOrders": [
+      {
+        "id": "uuid",
+        "orderNumber": "ORD-20240101-0001",
+        "total": "150.00",
+        "status": "pending",
+        "createdAt": "2024-01-01T00:00:00.000Z",
+        "customer": "John Doe"
+      }
+    ],
+    "topProducts": [
+      {
+        "productId": "uuid",
+        "productName": "MacBook Pro",
+        "totalQuantity": 25,
+        "totalRevenue": 32499.75
+      }
+    ]
+  }
+}
+```
+
+### 5. Export Analytics Data
+**GET** `/analytics/export`
+
+Export analytics data (Admin only).
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Query Parameters:**
+- `type`: Export type (sales, products, customers)
+- `format` (optional): Export format (csv, json)
+- `startDate` (optional): Start date (ISO 8601)
+- `endDate` (optional): End date (ISO 8601)
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "filename": "sales-export-2024-01-01-2024-12-31.json",
+    "data": [
+      {
+        "orderNumber": "ORD-20240101-0001",
+        "date": "2024-01-01T00:00:00.000Z",
+        "customer": "John Doe",
+        "email": "john@example.com",
+        "subtotal": "150.00",
+        "tax": "15.00",
+        "shipping": "10.00",
+        "total": "175.00",
+        "status": "delivered",
+        "paymentMethod": "cod",
+        "paymentStatus": "paid"
+      }
+    ]
+  }
+}
+```
+
+---
+
 ## Plugin Management Endpoints
 
 ### 1. Get All Plugins

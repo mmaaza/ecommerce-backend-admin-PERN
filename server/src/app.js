@@ -20,6 +20,9 @@ const addressRoutes = require('./routes/addresses');
 const uploadRoutes = require('./routes/upload');
 const searchRoutes = require('./routes/search');
 const pluginRoutes = require('./routes/plugins');
+const paymentRoutes = require('./routes/payments');
+const checkoutRoutes = require('./routes/checkout');
+const analyticsRoutes = require('./routes/analytics');
 
 // Import middleware
 const errorHandler = require('./middleware/errorHandler');
@@ -82,6 +85,9 @@ app.use('/api/addresses', addressRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/plugins', pluginRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/checkout', checkoutRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 // Initialize database and plugins
 async function initializeApp() {
