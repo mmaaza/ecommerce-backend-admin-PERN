@@ -75,8 +75,13 @@ const Settings = () => {
     try {
       setLoading(true);
       const response = await settingsService.getAllSettings();
+      
       if (response.success) {
-        setSettings(response.data);
+        // Transform the API response to match component structure
+        const transformedSettings = transformSettingsFromAPI(response.data);
+        setSettings(transformedSettings);
+      } else {
+        toast.error('Failed to load settings');
       }
     } catch (error) {
       console.error('Load settings error:', error);
@@ -86,12 +91,150 @@ const Settings = () => {
     }
   };
 
+  const transformSettingsFromAPI = (apiData) => {
+    // API returns data in format: { category: { key: value } }
+    // Component expects: { category: { camelCaseKey: value } }
+    const transformed = {
+      general: {},
+      payment: {},
+      email: {},
+      shipping: {},
+      tax: {},
+      security: {},
+      media: {}
+    };
+
+    // Map API keys to component keys
+    const keyMapping = {
+      // General settings
+      'store_name': 'storeName',
+      'store_email': 'storeEmail',
+      'store_phone': 'storePhone',
+      'store_address': 'storeAddress',
+      'timezone': 'timezone',
+      'currency': 'currency',
+      'language': 'language',
+      
+      // Payment settings
+      'stripe_enabled': 'stripeEnabled',
+      'stripe_publishable_key': 'stripePublishableKey',
+      'stripe_secret_key': 'stripeSecretKey',
+      'paypal_enabled': 'paypalEnabled',
+      'paypal_client_id': 'paypalClientId',
+      'paypal_secret': 'paypalSecret',
+      'cash_on_delivery': 'cashOnDelivery',
+      
+      // Email settings
+      'smtp_host': 'smtpHost',
+      'smtp_port': 'smtpPort',
+      'smtp_user': 'smtpUser',
+      'smtp_password': 'smtpPassword',
+      'from_email': 'fromEmail',
+      'from_name': 'fromName',
+      
+      // Shipping settings
+      'free_shipping_threshold': 'freeShippingThreshold',
+      'flat_rate': 'flatRate',
+      'weight_based': 'weightBased',
+      'shipping_zones': 'zones',
+      
+      // Tax settings
+      'tax_enabled': 'enabled',
+      'tax_rate': 'rate',
+      'include_in_price': 'includeInPrice',
+      'exempt_categories': 'exemptCategories',
+      
+      // Security settings
+      'require_email_verification': 'requireEmailVerification',
+      'require_phone_verification': 'requirePhoneVerification',
+      'max_login_attempts': 'maxLoginAttempts',
+      'session_timeout': 'sessionTimeout',
+      'two_factor_auth': 'twoFactorAuth',
+      
+      // Media settings
+      'max_file_size': 'maxFileSize',
+      'allowed_types': 'allowedTypes',
+      'image_quality': 'imageQuality',
+      'thumbnail_size': 'thumbnailSize',
+      'watermark': 'watermark'
+    };
+
+    // Transform each category
+    Object.keys(apiData).forEach(category => {
+      if (transformed[category]) {
+        Object.keys(apiData[category]).forEach(key => {
+          const componentKey = keyMapping[key] || key;
+          transformed[category][componentKey] = apiData[category][key];
+        });
+      }
+    });
+
+    return transformed;
+  };
+
+  const transformSettingsToAPI = (componentData) => {
+    // Transform component data back to API format
+    const transformed = {};
+    
+    // Reverse mapping
+    const reverseKeyMapping = {
+      'storeName': 'store_name',
+      'storeEmail': 'store_email',
+      'storePhone': 'store_phone',
+      'storeAddress': 'store_address',
+      'stripeEnabled': 'stripe_enabled',
+      'stripePublishableKey': 'stripe_publishable_key',
+      'stripeSecretKey': 'stripe_secret_key',
+      'paypalEnabled': 'paypal_enabled',
+      'paypalClientId': 'paypal_client_id',
+      'paypalSecret': 'paypal_secret',
+      'cashOnDelivery': 'cash_on_delivery',
+      'smtpHost': 'smtp_host',
+      'smtpPort': 'smtp_port',
+      'smtpUser': 'smtp_user',
+      'smtpPassword': 'smtp_password',
+      'fromEmail': 'from_email',
+      'fromName': 'from_name',
+      'freeShippingThreshold': 'free_shipping_threshold',
+      'flatRate': 'flat_rate',
+      'weightBased': 'weight_based',
+      'zones': 'shipping_zones',
+      'enabled': 'tax_enabled',
+      'rate': 'tax_rate',
+      'includeInPrice': 'include_in_price',
+      'exemptCategories': 'exempt_categories',
+      'requireEmailVerification': 'require_email_verification',
+      'requirePhoneVerification': 'require_phone_verification',
+      'maxLoginAttempts': 'max_login_attempts',
+      'sessionTimeout': 'session_timeout',
+      'twoFactorAuth': 'two_factor_auth',
+      'maxFileSize': 'max_file_size',
+      'allowedTypes': 'allowed_types',
+      'imageQuality': 'image_quality',
+      'thumbnailSize': 'thumbnail_size'
+    };
+
+    Object.keys(componentData).forEach(category => {
+      transformed[category] = {};
+      Object.keys(componentData[category]).forEach(key => {
+        const apiKey = reverseKeyMapping[key] || key;
+        transformed[category][apiKey] = componentData[category][key];
+      });
+    });
+
+    return transformed;
+  };
+
   const saveSettings = async (section) => {
     try {
       setLoading(true);
-      const response = await settingsService.updateSettingsByCategory(section, settings[section]);
+      const sectionData = transformSettingsToAPI({ [section]: settings[section] });
+      const response = await settingsService.updateSettingsByCategory(section, sectionData[section]);
+      
       if (response.success) {
         toast.success(`${section} settings saved successfully`);
+      } else {
+        toast.error('Failed to save settings');
       }
     } catch (error) {
       console.error('Save settings error:', error);
@@ -162,6 +305,33 @@ const Settings = () => {
             <option value="EUR">EUR (€)</option>
             <option value="GBP">GBP (£)</option>
             <option value="CAD">CAD (C$)</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Language</label>
+          <select
+            value={settings.general.language}
+            onChange={(e) => updateSetting('general', 'language', e.target.value)}
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="en">English</option>
+            <option value="es">Spanish</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Timezone</label>
+          <select
+            value={settings.general.timezone}
+            onChange={(e) => updateSetting('general', 'timezone', e.target.value)}
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="America/New_York">Eastern Time</option>
+            <option value="America/Chicago">Central Time</option>
+            <option value="America/Denver">Mountain Time</option>
+            <option value="America/Los_Angeles">Pacific Time</option>
+            <option value="UTC">UTC</option>
           </select>
         </div>
       </div>
@@ -258,6 +428,24 @@ const Settings = () => {
           </div>
         )}
       </div>
+
+      <div className="border border-gray-200 rounded-lg p-4">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h3 className="text-lg font-medium text-gray-900">Cash on Delivery</h3>
+            <p className="text-sm text-gray-600">Accept cash payments upon delivery</p>
+          </div>
+          <label className="relative inline-flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.payment.cashOnDelivery}
+              onChange={(e) => updateSetting('payment', 'cashOnDelivery', e.target.checked)}
+              className="sr-only peer"
+            />
+            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+          </label>
+        </div>
+      </div>
     </div>
   );
 
@@ -300,6 +488,24 @@ const Settings = () => {
             className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">From Email</label>
+          <input
+            type="email"
+            value={settings.email.fromEmail}
+            onChange={(e) => updateSetting('email', 'fromEmail', e.target.value)}
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">From Name</label>
+          <input
+            type="text"
+            value={settings.email.fromName}
+            onChange={(e) => updateSetting('email', 'fromName', e.target.value)}
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
       </div>
     </div>
   );
@@ -325,6 +531,15 @@ const Settings = () => {
             onChange={(e) => updateSetting('shipping', 'flatRate', parseFloat(e.target.value))}
             className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+        </div>
+        <div className="flex items-center">
+          <input
+            type="checkbox"
+            checked={settings.shipping.weightBased}
+            onChange={(e) => updateSetting('shipping', 'weightBased', e.target.checked)}
+            className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+          />
+          <label className="ml-2 text-sm text-gray-700">Enable weight-based shipping</label>
         </div>
       </div>
     </div>
@@ -386,6 +601,21 @@ const Settings = () => {
               type="checkbox"
               checked={settings.security.requireEmailVerification}
               onChange={(e) => updateSetting('security', 'requireEmailVerification', e.target.checked)}
+              className="sr-only peer"
+            />
+            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+          </label>
+        </div>
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-medium text-gray-900">Phone Verification</h3>
+            <p className="text-sm text-gray-600">Require phone verification for new accounts</p>
+          </div>
+          <label className="relative inline-flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.security.requirePhoneVerification}
+              onChange={(e) => updateSetting('security', 'requirePhoneVerification', e.target.checked)}
               className="sr-only peer"
             />
             <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
@@ -470,6 +700,16 @@ const Settings = () => {
             className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
           />
           <label className="ml-2 text-sm text-gray-700">Add watermark to images</label>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Allowed File Types</label>
+          <input
+            type="text"
+            value={settings.media.allowedTypes.join(', ')}
+            onChange={(e) => updateSetting('media', 'allowedTypes', e.target.value.split(',').map(t => t.trim()))}
+            placeholder="jpg, jpeg, png, gif, webp"
+            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
         </div>
       </div>
     </div>
