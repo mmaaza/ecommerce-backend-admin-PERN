@@ -4,6 +4,7 @@ import {
   ShieldCheckIcon, PhotoIcon, CurrencyDollarIcon
 } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
+import settingsService from '../services/settings';
 
 const Settings = () => {
   const [activeTab, setActiveTab] = useState('general');
@@ -73,10 +74,12 @@ const Settings = () => {
   const loadSettings = async () => {
     try {
       setLoading(true);
-      // In a real app, this would fetch from API
-      // const response = await api.get('/settings');
-      // setSettings(response.data);
+      const response = await settingsService.getAllSettings();
+      if (response.success) {
+        setSettings(response.data);
+      }
     } catch (error) {
+      console.error('Load settings error:', error);
       toast.error('Failed to load settings');
     } finally {
       setLoading(false);
@@ -86,10 +89,12 @@ const Settings = () => {
   const saveSettings = async (section) => {
     try {
       setLoading(true);
-      // In a real app, this would call API
-      // await api.put(`/settings/${section}`, settings[section]);
-      toast.success(`${section} settings saved successfully`);
+      const response = await settingsService.updateSettingsByCategory(section, settings[section]);
+      if (response.success) {
+        toast.success(`${section} settings saved successfully`);
+      }
     } catch (error) {
+      console.error('Save settings error:', error);
       toast.error('Failed to save settings');
     } finally {
       setLoading(false);

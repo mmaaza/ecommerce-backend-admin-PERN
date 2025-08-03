@@ -7,6 +7,7 @@ const Order = require('./Order');
 const OrderItem = require('./OrderItem');
 const Cart = require('./Cart');
 const Address = require('./Address');
+const Setting = require('./Setting');
 
 // User Associations
 User.hasMany(Order, { foreignKey: 'userId', as: 'orders' });
@@ -53,5 +54,6 @@ module.exports = {
   Order,
   OrderItem,
   Cart,
-  Address
+  Address,
+  Setting
 }; 

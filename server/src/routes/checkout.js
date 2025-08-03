@@ -3,6 +3,7 @@ const { body, validationResult } = require('express-validator');
 const { Order, OrderItem, Product, ProductVariant, User, Address, Cart } = require('../models');
 const { authenticate, optionalAuth } = require('../middleware/auth');
 const { sequelize } = require('../config/database');
+const settingsManager = require('../utils/settings');
 
 const router = express.Router();
 
@@ -89,10 +90,14 @@ router.post('/calculate', authenticate, [
     }
 
     // Calculate shipping
-    const shippingAmount = calculateShipping(calculatedItems, shippingAddress);
+    const shippingAmount = await calculateShipping(calculatedItems, shippingAddress);
 
+    // Get tax settings
+    const taxEnabled = await settingsManager.isTaxEnabled();
+    const taxRate = await settingsManager.getTaxRate();
+    
     // Calculate tax
-    const taxAmount = subtotal * 0.1; // 10% tax (configurable)
+    const taxAmount = taxEnabled ? (subtotal * taxRate / 100) : 0;
 
     // Calculate discount (coupon logic would go here)
     const discountAmount = 0; // Placeholder for coupon logic
@@ -218,9 +223,13 @@ router.post('/create-order', authenticate, [
       });
     }
 
+    // Get tax settings
+    const taxEnabled = await settingsManager.isTaxEnabled();
+    const taxRate = await settingsManager.getTaxRate();
+    
     // Calculate totals
-    const taxAmount = subtotal * 0.1; // 10% tax (configurable)
-    const shippingAmount = calculateShipping(orderItems, shippingAddress);
+    const taxAmount = taxEnabled ? (subtotal * taxRate / 100) : 0;
+    const shippingAmount = await calculateShipping(orderItems, shippingAddress);
     const total = subtotal + taxAmount + shippingAmount;
 
     // Create order
@@ -393,9 +402,13 @@ router.post('/guest', [
       });
     }
 
+    // Get tax settings
+    const taxEnabled = await settingsManager.isTaxEnabled();
+    const taxRate = await settingsManager.getTaxRate();
+    
     // Calculate totals
-    const taxAmount = subtotal * 0.1; // 10% tax (configurable)
-    const shippingAmount = calculateShipping(orderItems, shippingAddress);
+    const taxAmount = taxEnabled ? (subtotal * taxRate / 100) : 0;
+    const shippingAmount = await calculateShipping(orderItems, shippingAddress);
     const total = subtotal + taxAmount + shippingAmount;
 
     // Create order (without userId for guest orders)
@@ -630,7 +643,22 @@ router.post('/validate-coupon', [
 });
 
 // Helper function to calculate shipping
-function calculateShipping(items, address) {
+async function calculateShipping(items, address) {
+  // Get shipping settings
+  const flatRate = await settingsManager.getFlatRateShipping();
+  const freeShippingThreshold = await settingsManager.getFreeShippingThreshold();
+  
+  // Calculate subtotal for free shipping check
+  let subtotal = 0;
+  for (const item of items) {
+    subtotal += item.total;
+  }
+  
+  // Check if order qualifies for free shipping
+  if (subtotal >= freeShippingThreshold) {
+    return 0;
+  }
+  
   // Simple shipping calculation based on weight and distance
   // In production, this would integrate with shipping APIs
   let totalWeight = 0;
@@ -639,8 +667,8 @@ function calculateShipping(items, address) {
     totalWeight += (item.weight || 0.5) * item.quantity;
   }
 
-  // Base shipping cost
-  let shippingCost = 10.00;
+  // Base shipping cost from settings
+  let shippingCost = flatRate;
 
   // Add weight-based surcharge
   if (totalWeight > 5) {

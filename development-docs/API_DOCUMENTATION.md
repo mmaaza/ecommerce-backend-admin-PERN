@@ -1465,6 +1465,277 @@ Authorization: Bearer <admin-jwt-token>
 
 ---
 
+## Settings Endpoints
+
+### 1. Get All Settings (Admin Only)
+**GET** `/settings`
+
+Get all application settings.
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "general": {
+      "store_name": "My Ecommerce Store",
+      "store_email": "admin@myecommercestore.com",
+      "currency": "USD"
+    },
+    "payment": {
+      "stripe_enabled": true,
+      "paypal_enabled": false,
+      "cash_on_delivery": true
+    },
+    "shipping": {
+      "free_shipping_threshold": 50,
+      "flat_rate": 5.99
+    },
+    "tax": {
+      "tax_enabled": true,
+      "tax_rate": 8.5
+    }
+  }
+}
+```
+
+### 2. Get Public Settings
+**GET** `/settings/public`
+
+Get public settings (no authentication required).
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "general": {
+      "store_name": "My Ecommerce Store",
+      "currency": "USD"
+    }
+  }
+}
+```
+
+### 3. Get Settings by Category (Admin Only)
+**GET** `/settings/:category`
+
+Get settings by category.
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "stripe_enabled": true,
+    "paypal_enabled": false,
+    "cash_on_delivery": true
+  }
+}
+```
+
+### 4. Get Setting by Key (Admin Only)
+**GET** `/settings/key/:key`
+
+Get a specific setting by key.
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "key": "stripe_enabled",
+    "value": true
+  }
+}
+```
+
+### 5. Update Settings by Category (Admin Only)
+**PUT** `/settings/:category`
+
+Update settings by category.
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Request Body:**
+```json
+{
+  "stripe_enabled": true,
+  "paypal_enabled": false,
+  "cash_on_delivery": true
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "payment settings updated successfully",
+  "data": {
+    "stripe_enabled": true,
+    "paypal_enabled": false,
+    "cash_on_delivery": true
+  }
+}
+```
+
+### 6. Update Setting by Key (Admin Only)
+**PUT** `/settings/key/:key`
+
+Update a specific setting by key.
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Request Body:**
+```json
+{
+  "value": true,
+  "category": "payment",
+  "description": "Enable Stripe payments",
+  "isPublic": false
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Setting updated successfully",
+  "data": {
+    "key": "stripe_enabled",
+    "value": true,
+    "category": "payment",
+    "description": "Enable Stripe payments",
+    "isPublic": false
+  }
+}
+```
+
+### 7. Initialize Default Settings (Admin Only)
+**POST** `/settings/initialize`
+
+Initialize default settings.
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Default settings initialized successfully"
+}
+```
+
+### 8. Delete Setting by Key (Admin Only)
+**DELETE** `/settings/key/:key`
+
+Delete a specific setting by key.
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Setting deleted successfully"
+}
+```
+
+### 9. Export Settings (Admin Only)
+**GET** `/settings/export`
+
+Export all settings.
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "key": "stripe_enabled",
+      "value": true,
+      "category": "payment",
+      "description": "Enable Stripe payments",
+      "isPublic": false
+    }
+  ]
+}
+```
+
+### 10. Import Settings (Admin Only)
+**POST** `/settings/import`
+
+Import settings.
+
+**Headers:**
+```
+Authorization: Bearer <admin-jwt-token>
+```
+
+**Request Body:**
+```json
+{
+  "settings": [
+    {
+      "key": "stripe_enabled",
+      "value": true,
+      "category": "payment",
+      "description": "Enable Stripe payments",
+      "isPublic": false
+    }
+  ]
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "1 settings imported successfully",
+  "data": [
+    {
+      "key": "stripe_enabled",
+      "value": true,
+      "category": "payment"
+    }
+  ]
+}
+```
+
+---
+
 ## Plugin Management Endpoints
 
 ### 1. Get All Plugins

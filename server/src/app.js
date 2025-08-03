@@ -23,6 +23,7 @@ const pluginRoutes = require('./routes/plugins');
 const paymentRoutes = require('./routes/payments');
 const checkoutRoutes = require('./routes/checkout');
 const analyticsRoutes = require('./routes/analytics');
+const settingsRoutes = require('./routes/settings');
 
 // Import middleware
 const errorHandler = require('./middleware/errorHandler');
@@ -88,6 +89,7 @@ app.use('/api/plugins', pluginRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/checkout', checkoutRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/settings', settingsRoutes);
 
 // Initialize database and plugins
 async function initializeApp() {

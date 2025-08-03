@@ -3,6 +3,7 @@ const { body, validationResult } = require('express-validator');
 const { Order, User } = require('../models');
 const { authenticate, requireAdmin } = require('../middleware/auth');
 const { sequelize } = require('../config/database');
+const settingsManager = require('../utils/settings');
 
 const router = express.Router();
 
@@ -57,6 +58,15 @@ router.post('/process', authenticate, [
     }
 
     let paymentResult = { success: false, message: '' };
+
+    // Check if payment method is enabled
+    const isMethodEnabled = await settingsManager.isPaymentMethodEnabled(paymentMethod);
+    if (!isMethodEnabled) {
+      return res.status(400).json({
+        success: false,
+        error: `${paymentMethod.toUpperCase()} payments are not enabled`
+      });
+    }
 
     // Process payment based on method
     switch (paymentMethod) {
@@ -203,13 +213,15 @@ router.post('/cod/confirm', authenticate, requireAdmin, [
  */
 router.get('/methods', async (req, res) => {
   try {
+    const paymentSettings = await settingsManager.getPaymentSettings();
+    
     const paymentMethods = [
       {
         id: 'cod',
         name: 'Cash on Delivery',
         description: 'Pay when you receive your order',
         icon: '💰',
-        enabled: true,
+        enabled: paymentSettings.cash_on_delivery || false,
         requiresOnlinePayment: false,
         processingTime: 'immediate',
         fees: 0,
@@ -221,7 +233,7 @@ router.get('/methods', async (req, res) => {
         name: 'Credit Card',
         description: 'Pay securely with your credit card',
         icon: '💳',
-        enabled: true,
+        enabled: paymentSettings.stripe_enabled || false,
         requiresOnlinePayment: true,
         processingTime: 'instant',
         fees: 2.5,
@@ -233,7 +245,7 @@ router.get('/methods', async (req, res) => {
         name: 'PayPal',
         description: 'Pay with your PayPal account',
         icon: '🔵',
-        enabled: true,
+        enabled: paymentSettings.paypal_enabled || false,
         requiresOnlinePayment: true,
         processingTime: 'instant',
         fees: 2.9,
@@ -245,7 +257,7 @@ router.get('/methods', async (req, res) => {
         name: 'Stripe',
         description: 'Secure online payment processing',
         icon: '💜',
-        enabled: true,
+        enabled: paymentSettings.stripe_enabled || false,
         requiresOnlinePayment: true,
         processingTime: 'instant',
         fees: 2.9,
@@ -257,7 +269,7 @@ router.get('/methods', async (req, res) => {
         name: 'Bank Transfer',
         description: 'Transfer money directly to our bank account',
         icon: '🏦',
-        enabled: true,
+        enabled: true, // Always enabled as fallback
         requiresOnlinePayment: false,
         processingTime: '1-3 business days',
         fees: 0,
