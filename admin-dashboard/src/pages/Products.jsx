@@ -21,8 +21,13 @@ const Products = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [sortBy, setSortBy] = useState('');
+  const [sortOrder, setSortOrder] = useState('asc');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [categories, setCategories] = useState([]);
   const [showFilters, setShowFilters] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState([]);
@@ -35,12 +40,19 @@ const Products = () => {
 
   useEffect(() => {
     fetchProducts();
-  }, [debouncedSearch, selectedCategory, selectedStatus, currentPage]);
+  }, [debouncedSearch, selectedCategory, selectedStatus, minPrice, maxPrice, sortBy, sortOrder, currentPage]);
 
   const fetchCategories = async () => {
     try {
       const response = await api.get('/categories');
-      setCategories(response.data.data || []);
+      
+      // Handle the API response structure according to documentation
+      if (response.data?.success && response.data?.data) {
+        setCategories(Array.isArray(response.data.data) ? response.data.data : []);
+      } else {
+        // Fallback for different response structure
+        setCategories(response.data?.data || []);
+      }
     } catch (error) {
       console.error('Error fetching categories:', error);
     }
@@ -53,14 +65,28 @@ const Products = () => {
         page: currentPage,
         limit: 10,
         search: debouncedSearch,
-        category: selectedCategory,
-        status: selectedStatus,
+        category: selectedCategory, // This should be category slug, not ID
+        inStock: selectedStatus === 'active' ? true : selectedStatus === 'inactive' ? false : undefined,
+        minPrice: minPrice || undefined,
+        maxPrice: maxPrice || undefined,
+        sortBy: sortBy || undefined,
+        sortOrder: sortOrder || undefined,
       };
 
       const response = await api.get('/products', { params });
-      // Ensure we always have an array, even if API returns null/undefined
-      setProducts(Array.isArray(response.data?.data) ? response.data.data : []);
-      setTotalPages(response.data?.totalPages || 1);
+      
+      // Handle the API response structure according to documentation
+      if (response.data?.success && response.data?.data) {
+        const { products, pagination } = response.data.data;
+        setProducts(Array.isArray(products) ? products : []);
+        setTotalPages(pagination?.totalPages || 1);
+        setTotalItems(pagination?.totalItems || 0);
+      } else {
+        // Fallback for different response structure
+        setProducts(Array.isArray(response.data?.data) ? response.data.data : []);
+        setTotalPages(response.data?.totalPages || 1);
+        setTotalItems(response.data?.totalItems || 0);
+      }
     } catch (error) {
       console.error('Error fetching products:', error);
       toast.error('Failed to fetch products');
@@ -127,6 +153,10 @@ const Products = () => {
     setSearchTerm('');
     setSelectedCategory('');
     setSelectedStatus('');
+    setMinPrice('');
+    setMaxPrice('');
+    setSortBy('');
+    setSortOrder('asc');
     setCurrentPage(1);
   };
 
@@ -170,7 +200,7 @@ const Products = () => {
       {/* Filters */}
       {showFilters && (
         <div className="bg-white p-4 rounded-lg border border-gray-200">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Search
@@ -197,7 +227,7 @@ const Products = () => {
               >
                 <option value="">All Categories</option>
                 {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
+                  <option key={category.id} value={category.slug}>
                     {category.name}
                   </option>
                 ))}
@@ -213,9 +243,61 @@ const Products = () => {
                 className="block w-full border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
               >
                 <option value="">All Status</option>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-                <option value="draft">Draft</option>
+                <option value="active">In Stock</option>
+                <option value="inactive">Out of Stock</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Min Price
+              </label>
+              <input
+                type="number"
+                value={minPrice}
+                onChange={(e) => setMinPrice(e.target.value)}
+                placeholder="Min price..."
+                className="block w-full border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Max Price
+              </label>
+              <input
+                type="number"
+                value={maxPrice}
+                onChange={(e) => setMaxPrice(e.target.value)}
+                placeholder="Max price..."
+                className="block w-full border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Sort By
+              </label>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="block w-full border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
+              >
+                <option value="">Default</option>
+                <option value="name">Name</option>
+                <option value="price">Price</option>
+                <option value="createdAt">Created Date</option>
+                <option value="rating">Rating</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Sort Order
+              </label>
+              <select
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value)}
+                className="block w-full border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
+              >
+                <option value="asc">Ascending</option>
+                <option value="desc">Descending</option>
               </select>
             </div>
             <div className="flex items-end">
@@ -250,6 +332,34 @@ const Products = () => {
         </div>
       )}
 
+      {/* Results Summary */}
+      {!loading && (
+        <div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-gray-600">
+              {totalItems > 0 ? (
+                <>
+                  Found <span className="font-medium">{totalItems}</span> products
+                  {debouncedSearch && (
+                    <> matching "<span className="font-medium">{debouncedSearch}</span>"</>
+                  )}
+                  {selectedCategory && (
+                    <> in <span className="font-medium">{categories.find(c => c.slug === selectedCategory)?.name || selectedCategory}</span></>
+                  )}
+                </>
+              ) : (
+                'No products found'
+              )}
+            </div>
+            <div className="text-sm text-gray-500">
+              {sortBy && (
+                <>Sorted by {sortBy} ({sortOrder})</>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Products Table */}
       <div className="bg-white shadow rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
@@ -274,6 +384,9 @@ const Products = () => {
                   Price
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Sale Price
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Stock
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -290,7 +403,7 @@ const Products = () => {
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
                 <tr>
-                  <td colSpan="8" className="px-6 py-4 text-center">
+                  <td colSpan="9" className="px-6 py-4 text-center">
                     <div className="flex items-center justify-center">
                       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
                       <span className="ml-2 text-gray-500">Loading products...</span>
@@ -299,7 +412,7 @@ const Products = () => {
                 </tr>
               ) : !Array.isArray(products) || products.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan="9" className="px-6 py-4 text-center text-gray-500">
                     No products found
                   </td>
                 </tr>
@@ -326,6 +439,11 @@ const Products = () => {
                         <div className="ml-4">
                           <div className="text-sm font-medium text-gray-900">
                             {product.name}
+                            {product.comparePrice && product.comparePrice > product.price && (
+                              <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                SALE
+                              </span>
+                            )}
                           </div>
                           <div className="text-sm text-gray-500">
                             SKU: {product.sku}
@@ -340,10 +458,19 @@ const Products = () => {
                       {formatCurrency(product.price)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {product.comparePrice && product.comparePrice > product.price ? (
+                        <span className="text-red-600 font-medium">
+                          {formatCurrency(product.comparePrice)}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400">-</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {product.trackQuantity ? product.quantity : 'N/A'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      {getStatusBadge(product.isActive ? 'active' : 'inactive')}
+                      {getStatusBadge(product.quantity > 0 ? 'in stock' : 'out of stock')}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {formatDate(product.createdAt)}
@@ -399,8 +526,10 @@ const Products = () => {
             <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm text-gray-700">
-                  Showing page <span className="font-medium">{currentPage}</span> of{' '}
-                  <span className="font-medium">{totalPages}</span>
+                  Showing <span className="font-medium">{products.length}</span> of{' '}
+                  <span className="font-medium">{totalItems}</span> products{' '}
+                  (page <span className="font-medium">{currentPage}</span> of{' '}
+                  <span className="font-medium">{totalPages}</span>)
                 </p>
               </div>
               <div>

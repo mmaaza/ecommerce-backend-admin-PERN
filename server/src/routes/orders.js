@@ -2,27 +2,77 @@ const express = require('express');
 const { body, validationResult } = require('express-validator');
 const { Order, OrderItem, Product, ProductVariant, User, Address } = require('../models');
 const { authenticate, requireCustomer } = require('../middleware/auth');
+const { sequelize } = require('../config/database');
 
 const router = express.Router();
 
 /**
  * @route   GET /api/orders
- * @desc    Get user's orders
+ * @desc    Get orders (all for admin, user's orders for customer)
  * @access  Private
  */
 router.get('/', authenticate, async (req, res) => {
   try {
-    const { page = 1, limit = 10, status } = req.query;
-    const userId = req.user.id;
-
-    const where = { userId };
+    const { page = 1, limit = 10, status, search, dateRange } = req.query;
+    
+    // Build where clause
+    const where = {};
+    
+    // If user is not admin, only show their orders
+    if (req.user.role !== 'admin') {
+      where.userId = req.user.id;
+    }
+    
+    // Add status filter
     if (status) {
       where.status = status;
     }
+    
+    // Add search filter for order number
+    if (search) {
+      where.orderNumber = {
+        [sequelize.Op.iLike]: `%${search}%`
+      };
+    }
+    
+    // Add date range filter
+    if (dateRange) {
+      const now = new Date();
+      let startDate;
+      
+      switch (dateRange) {
+        case 'today':
+          startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          break;
+        case 'week':
+          startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+          break;
+        case 'month':
+          startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+          break;
+        case 'quarter':
+          startDate = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
+          break;
+        case 'year':
+          startDate = new Date(now.getFullYear(), 0, 1);
+          break;
+      }
+      
+      if (startDate) {
+        where.createdAt = {
+          [sequelize.Op.gte]: startDate
+        };
+      }
+    }
 
-    const { count, rows: orders } = await Order.findAndCountAll({
+        const { count, rows: orders } = await Order.findAndCountAll({
       where,
       include: [
+        {
+          model: User,
+          as: 'user',
+          attributes: ['id', 'firstName', 'lastName', 'email']
+        },
         {
           model: OrderItem,
           as: 'items',
@@ -30,12 +80,12 @@ router.get('/', authenticate, async (req, res) => {
             {
               model: Product,
               as: 'product',
-              attributes: ['id', 'name', 'slug', 'image']
+              attributes: ['id', 'name', 'slug']
             },
             {
               model: ProductVariant,
               as: 'variant',
-              attributes: ['id', 'name', 'image']
+              attributes: ['id', 'name']
             }
           ]
         }
@@ -92,12 +142,12 @@ router.get('/:id', authenticate, async (req, res) => {
             {
               model: Product,
               as: 'product',
-              attributes: ['id', 'name', 'slug', 'image', 'description']
+              attributes: ['id', 'name', 'slug', 'description']
             },
             {
               model: ProductVariant,
               as: 'variant',
-              attributes: ['id', 'name', 'image', 'attributes']
+              attributes: ['id', 'name', 'attributes']
             }
           ]
         }
@@ -276,11 +326,11 @@ router.post('/', authenticate, [
 });
 
 /**
- * @route   PUT /api/orders/:id/status
+ * @route   PATCH /api/orders/:id/status
  * @desc    Update order status (Admin only)
  * @access  Private (Admin)
  */
-router.put('/:id/status', authenticate, requireCustomer, [
+router.patch('/:id/status', authenticate, requireCustomer, [
   body('status').isIn(['pending', 'processing', 'shipped', 'delivered', 'cancelled']).withMessage('Invalid status')
 ], async (req, res) => {
   try {
@@ -361,6 +411,57 @@ router.get('/:id/tracking', authenticate, async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Failed to get order tracking'
+    });
+  }
+});
+
+/**
+ * @route   PATCH /api/orders/bulk/status
+ * @desc    Update multiple orders status (Admin only)
+ * @access  Private (Admin)
+ */
+router.patch('/bulk/status', authenticate, requireCustomer, [
+  body('orderIds').isArray({ min: 1 }).withMessage('At least one order ID is required'),
+  body('status').isIn(['pending', 'processing', 'shipped', 'delivered', 'cancelled']).withMessage('Invalid status')
+], async (req, res) => {
+  try {
+    // Check for validation errors
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Validation Error',
+        details: errors.array()
+      });
+    }
+
+    const { orderIds, status } = req.body;
+
+    // Update all orders
+    const updateData = { status };
+    
+    if (status === 'shipped') {
+      updateData.shippedAt = new Date();
+    } else if (status === 'delivered') {
+      updateData.deliveredAt = new Date();
+    }
+
+    const [updatedCount] = await Order.update(updateData, {
+      where: {
+        id: orderIds
+      }
+    });
+
+    res.json({
+      success: true,
+      message: `Updated ${updatedCount} orders successfully`,
+      data: { updatedCount }
+    });
+  } catch (error) {
+    console.error('Bulk update order status error:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to update orders status'
     });
   }
 });

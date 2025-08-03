@@ -12,7 +12,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { useDebounce } from '../hooks/useDebounce';
 import { formatCurrency, formatDate, getStatusColor } from '../utils/helpers';
-import api from '../services/api';
+import { ordersAPI } from '../services/api';
 import toast from 'react-hot-toast';
 
 const Orders = () => {
@@ -23,6 +23,7 @@ const Orders = () => {
   const [selectedDateRange, setSelectedDateRange] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
   const [selectedOrders, setSelectedOrders] = useState([]);
 
@@ -43,23 +44,33 @@ const Orders = () => {
         dateRange: selectedDateRange,
       };
 
-      const response = await api.get('/orders', { params });
-      // Ensure we always have an array, even if API returns null/undefined
-      setOrders(Array.isArray(response.data?.data) ? response.data.data : []);
-      setTotalPages(response.data?.totalPages || 1);
-          } catch (error) {
-        console.error('Error fetching orders:', error);
-        toast.error('Failed to fetch orders');
-        // Set empty array on error to prevent map errors
-        setOrders([]);
-      } finally {
-        setLoading(false);
+      const response = await ordersAPI.getAll(params);
+      
+      // Handle the API response structure according to documentation
+      if (response.data?.success && response.data?.data) {
+        const { orders, pagination } = response.data.data;
+        setOrders(Array.isArray(orders) ? orders : []);
+        setTotalPages(pagination?.totalPages || 1);
+        setTotalItems(pagination?.totalItems || 0);
+      } else {
+        // Fallback for different response structure
+        setOrders(Array.isArray(response.data?.data) ? response.data.data : []);
+        setTotalPages(response.data?.totalPages || 1);
+        setTotalItems(response.data?.totalItems || 0);
       }
+    } catch (error) {
+      console.error('Error fetching orders:', error);
+      toast.error('Failed to fetch orders');
+      // Set empty array on error to prevent map errors
+      setOrders([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleStatusUpdate = async (orderId, newStatus) => {
     try {
-      await api.patch(`/orders/${orderId}/status`, { status: newStatus });
+      await ordersAPI.updateStatus(orderId, newStatus);
       toast.success('Order status updated successfully');
       fetchOrders();
     } catch (error) {
@@ -75,10 +86,7 @@ const Orders = () => {
     }
 
     try {
-      await api.patch('/orders/bulk/status', { 
-        orderIds: selectedOrders, 
-        status: newStatus 
-      });
+      await ordersAPI.updateBulkStatus(selectedOrders, newStatus);
       toast.success('Orders status updated successfully');
       setSelectedOrders([]);
       fetchOrders();
@@ -258,6 +266,34 @@ const Orders = () => {
         </div>
       )}
 
+      {/* Results Summary */}
+      {!loading && (
+        <div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-gray-600">
+              {totalItems > 0 ? (
+                <>
+                  Found <span className="font-medium">{totalItems}</span> orders
+                  {debouncedSearch && (
+                    <> matching "<span className="font-medium">{debouncedSearch}</span>"</>
+                  )}
+                  {selectedStatus && (
+                    <> with status <span className="font-medium">{selectedStatus}</span></>
+                  )}
+                </>
+              ) : (
+                'No orders found'
+              )}
+            </div>
+            <div className="text-sm text-gray-500">
+              {selectedDateRange && (
+                <>Filtered by {selectedDateRange}</>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Orders Table */}
       <div className="bg-white shadow rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
@@ -343,13 +379,25 @@ const Orders = () => {
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {formatCurrency(order.total)}
+                      <div>
+                        <div className="font-medium">{formatCurrency(order.total)}</div>
+                        {order.discountAmount > 0 && (
+                          <div className="text-xs text-green-600">
+                            -{formatCurrency(order.discountAmount)} discount
+                          </div>
+                        )}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center space-x-2">
                         {getStatusIcon(order.status)}
                         {getStatusBadge(order.status)}
                       </div>
+                      {(order.status === 'shipped' || order.status === 'delivered') && order.trackingNumber && (
+                        <div className="text-xs text-gray-500 mt-1">
+                          Track: {order.trackingNumber}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       {getPaymentStatusBadge(order.paymentStatus)}
@@ -407,8 +455,10 @@ const Orders = () => {
             <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm text-gray-700">
-                  Showing page <span className="font-medium">{currentPage}</span> of{' '}
-                  <span className="font-medium">{totalPages}</span>
+                  Showing <span className="font-medium">{orders.length}</span> of{' '}
+                  <span className="font-medium">{totalItems}</span> orders{' '}
+                  (page <span className="font-medium">{currentPage}</span> of{' '}
+                  <span className="font-medium">{totalPages}</span>)
                 </p>
               </div>
               <div>

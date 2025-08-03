@@ -26,6 +26,7 @@ const Customers = () => {
   const [selectedDateRange, setSelectedDateRange] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
   const [selectedCustomers, setSelectedCustomers] = useState([]);
 
@@ -47,17 +48,27 @@ const Customers = () => {
       };
 
       const response = await api.get('/users', { params });
-      // Ensure we always have an array, even if API returns null/undefined
-      setCustomers(Array.isArray(response.data?.data) ? response.data.data : []);
-      setTotalPages(response.data?.totalPages || 1);
-          } catch (error) {
-        console.error('Error fetching customers:', error);
-        toast.error('Failed to fetch customers');
-        // Set empty array on error to prevent map errors
-        setCustomers([]);
-      } finally {
-        setLoading(false);
+      
+      // Handle the API response structure according to documentation
+      if (response.data?.success && response.data?.data) {
+        const { users, pagination } = response.data.data;
+        setCustomers(Array.isArray(users) ? users : []);
+        setTotalPages(pagination?.totalPages || 1);
+        setTotalItems(pagination?.totalItems || 0);
+      } else {
+        // Fallback for different response structure
+        setCustomers(Array.isArray(response.data?.data) ? response.data.data : []);
+        setTotalPages(response.data?.totalPages || 1);
+        setTotalItems(response.data?.totalItems || 0);
       }
+    } catch (error) {
+      console.error('Error fetching customers:', error);
+      toast.error('Failed to fetch customers');
+      // Set empty array on error to prevent map errors
+      setCustomers([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleDelete = async (customerId) => {
@@ -263,6 +274,34 @@ const Customers = () => {
         </div>
       )}
 
+      {/* Results Summary */}
+      {!loading && (
+        <div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-gray-600">
+              {totalItems > 0 ? (
+                <>
+                  Found <span className="font-medium">{totalItems}</span> customers
+                  {debouncedSearch && (
+                    <> matching "<span className="font-medium">{debouncedSearch}</span>"</>
+                  )}
+                  {selectedStatus && (
+                    <> with status <span className="font-medium">{selectedStatus}</span></>
+                  )}
+                </>
+              ) : (
+                'No customers found'
+              )}
+            </div>
+            <div className="text-sm text-gray-500">
+              {selectedDateRange && (
+                <>Filtered by {selectedDateRange}</>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Customers Table */}
       <div className="bg-white shadow rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
@@ -366,6 +405,11 @@ const Customers = () => {
                             {stats.totalOrders} orders
                           </span>
                         </div>
+                        {stats.lastOrder && (
+                          <div className="text-xs text-gray-500 mt-1">
+                            Last: {formatDate(stats.lastOrder)}
+                          </div>
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         <div className="flex items-center">
@@ -379,6 +423,11 @@ const Customers = () => {
                           {customer.emailVerified && (
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
                               Verified
+                            </span>
+                          )}
+                          {customer.role && customer.role !== 'customer' && (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                              {customer.role}
                             </span>
                           )}
                         </div>
@@ -441,8 +490,10 @@ const Customers = () => {
             <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm text-gray-700">
-                  Showing page <span className="font-medium">{currentPage}</span> of{' '}
-                  <span className="font-medium">{totalPages}</span>
+                  Showing <span className="font-medium">{customers.length}</span> of{' '}
+                  <span className="font-medium">{totalItems}</span> customers{' '}
+                  (page <span className="font-medium">{currentPage}</span> of{' '}
+                  <span className="font-medium">{totalPages}</span>)
                 </p>
               </div>
               <div>

@@ -5,6 +5,7 @@ import {
   TruckIcon, CreditCardIcon, UserIcon, MapPinIcon,
   CheckCircleIcon, ClockIcon, ExclamationTriangleIcon
 } from '@heroicons/react/24/outline';
+import { ordersAPI } from '../services/api';
 import toast from 'react-hot-toast';
 
 const OrderDetail = () => {
@@ -14,81 +15,7 @@ const OrderDetail = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
 
-  // Mock order data
-  const mockOrder = {
-    id: id,
-    orderNumber: 'ORD-2024-001',
-    status: 'processing',
-    customer: {
-      id: 1,
-      firstName: 'John',
-      lastName: 'Doe',
-      email: 'john.doe@example.com',
-      phone: '+1 (555) 123-4567'
-    },
-    items: [
-      {
-        id: 1,
-        productId: 1,
-        productName: 'Premium Wireless Headphones',
-        variantName: 'Black',
-        sku: 'WH-001-BLK',
-        quantity: 2,
-        price: 299.99,
-        total: 599.98,
-        image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=100'
-      },
-      {
-        id: 2,
-        productId: 2,
-        productName: 'Smart Watch Pro',
-        variantName: 'Silver',
-        sku: 'SW-002-SLV',
-        quantity: 1,
-        price: 199.99,
-        total: 199.99,
-        image: 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=100'
-      }
-    ],
-    subtotal: 799.97,
-    taxAmount: 64.00,
-    shippingAmount: 15.00,
-    discountAmount: 50.00,
-    total: 828.97,
-    currency: 'USD',
-    paymentStatus: 'paid',
-    paymentMethod: 'credit_card',
-    shippingAddress: {
-      firstName: 'John',
-      lastName: 'Doe',
-      company: 'Tech Corp',
-      address1: '123 Main Street',
-      address2: 'Apt 4B',
-      city: 'New York',
-      state: 'NY',
-      zipCode: '10001',
-      country: 'US',
-      phone: '+1 (555) 123-4567'
-    },
-    billingAddress: {
-      firstName: 'John',
-      lastName: 'Doe',
-      company: 'Tech Corp',
-      address1: '123 Main Street',
-      address2: 'Apt 4B',
-      city: 'New York',
-      state: 'NY',
-      zipCode: '10001',
-      country: 'US',
-      phone: '+1 (555) 123-4567'
-    },
-    notes: 'Please deliver during business hours',
-    createdAt: '2024-01-20T10:30:00Z',
-    updatedAt: '2024-01-20T14:45:00Z',
-    estimatedDelivery: '2024-01-25T10:00:00Z',
-    trackingNumber: 'TRK123456789',
-    shippingMethod: 'express'
-  };
+
 
   const statusConfig = {
     pending: { label: 'Pending', color: 'bg-yellow-100 text-yellow-800', icon: ClockIcon },
@@ -112,11 +39,14 @@ const OrderDetail = () => {
   const loadOrder = async () => {
     try {
       setLoading(true);
-      // In a real app, this would fetch from API
-      // const response = await api.get(`/orders/${id}`);
-      // setOrder(response.data);
-      setOrder(mockOrder);
+      const response = await ordersAPI.getById(id);
+      if (response.data?.success) {
+        setOrder(response.data.data);
+      } else {
+        toast.error('Failed to load order');
+      }
     } catch (error) {
+      console.error('Error loading order:', error);
       toast.error('Failed to load order');
     } finally {
       setLoading(false);
@@ -126,11 +56,11 @@ const OrderDetail = () => {
   const updateOrderStatus = async (newStatus) => {
     try {
       setLoading(true);
-      // In a real app, this would call API
-      // await api.put(`/orders/${id}/status`, { status: newStatus });
+      await ordersAPI.updateStatus(id, newStatus);
       setOrder(prev => ({ ...prev, status: newStatus }));
       toast.success('Order status updated successfully');
     } catch (error) {
+      console.error('Error updating order status:', error);
       toast.error('Failed to update order status');
     } finally {
       setLoading(false);
@@ -284,7 +214,7 @@ const OrderDetail = () => {
             <div className="ml-4">
               <p className="text-sm font-medium text-gray-600">Customer</p>
               <p className="text-lg font-semibold text-gray-900">
-                {order.customer.firstName} {order.customer.lastName}
+                {order.user?.firstName} {order.user?.lastName}
               </p>
             </div>
           </div>
@@ -346,16 +276,16 @@ const OrderDetail = () => {
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Name</dt>
                       <dd className="text-sm text-gray-900">
-                        {order.customer.firstName} {order.customer.lastName}
+                        {order.user?.firstName} {order.user?.lastName}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Email</dt>
-                      <dd className="text-sm text-gray-900">{order.customer.email}</dd>
+                      <dd className="text-sm text-gray-900">{order.user?.email}</dd>
                     </div>
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Phone</dt>
-                      <dd className="text-sm text-gray-900">{order.customer.phone}</dd>
+                      <dd className="text-sm text-gray-900">{order.user?.phone}</dd>
                     </div>
                   </dl>
                 </div>
@@ -424,11 +354,9 @@ const OrderDetail = () => {
                       <tr key={item.id}>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
-                            <img
-                              className="h-10 w-10 rounded-lg object-cover"
-                              src={item.image}
-                              alt={item.productName}
-                            />
+                            <div className="h-10 w-10 rounded-lg bg-gray-200 flex items-center justify-center">
+                              <span className="text-xs text-gray-500">IMG</span>
+                            </div>
                             <div className="ml-4">
                               <div className="text-sm font-medium text-gray-900">{item.productName}</div>
                               <div className="text-sm text-gray-500">{item.variantName}</div>
@@ -462,20 +390,20 @@ const OrderDetail = () => {
                   <h3 className="text-lg font-medium text-gray-900 mb-4">Shipping Address</h3>
                   <div className="bg-gray-50 p-4 rounded-lg">
                     <p className="text-sm text-gray-900">
-                      {order.shippingAddress.firstName} {order.shippingAddress.lastName}
+                      {order.shippingAddress?.firstName} {order.shippingAddress?.lastName}
                     </p>
-                    {order.shippingAddress.company && (
+                    {order.shippingAddress?.company && (
                       <p className="text-sm text-gray-900">{order.shippingAddress.company}</p>
                     )}
-                    <p className="text-sm text-gray-900">{order.shippingAddress.address1}</p>
-                    {order.shippingAddress.address2 && (
+                    <p className="text-sm text-gray-900">{order.shippingAddress?.address1}</p>
+                    {order.shippingAddress?.address2 && (
                       <p className="text-sm text-gray-900">{order.shippingAddress.address2}</p>
                     )}
                     <p className="text-sm text-gray-900">
-                      {order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.zipCode}
+                      {order.shippingAddress?.city}, {order.shippingAddress?.state} {order.shippingAddress?.zipCode}
                     </p>
-                    <p className="text-sm text-gray-900">{order.shippingAddress.country}</p>
-                    <p className="text-sm text-gray-900">{order.shippingAddress.phone}</p>
+                    <p className="text-sm text-gray-900">{order.shippingAddress?.country}</p>
+                    <p className="text-sm text-gray-900">{order.shippingAddress?.phone}</p>
                   </div>
                 </div>
 
@@ -484,7 +412,7 @@ const OrderDetail = () => {
                   <dl className="space-y-3">
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Method</dt>
-                      <dd className="text-sm text-gray-900 capitalize">{order.shippingMethod}</dd>
+                      <dd className="text-sm text-gray-900 capitalize">Standard</dd>
                     </div>
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Cost</dt>
@@ -492,11 +420,11 @@ const OrderDetail = () => {
                     </div>
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Tracking Number</dt>
-                      <dd className="text-sm text-gray-900">{order.trackingNumber}</dd>
+                      <dd className="text-sm text-gray-900">{order.trackingNumber || 'Not available'}</dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-medium text-gray-500">Estimated Delivery</dt>
-                      <dd className="text-sm text-gray-900">{formatDate(order.estimatedDelivery)}</dd>
+                      <dt className="text-sm font-medium text-gray-500">Shipped At</dt>
+                      <dd className="text-sm text-gray-900">{order.shippedAt ? formatDate(order.shippedAt) : 'Not shipped yet'}</dd>
                     </div>
                   </dl>
                 </div>
@@ -512,7 +440,7 @@ const OrderDetail = () => {
                   <dl className="space-y-3">
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Method</dt>
-                      <dd className="text-sm text-gray-900 capitalize">{order.paymentMethod.replace('_', ' ')}</dd>
+                      <dd className="text-sm text-gray-900 capitalize">{order.paymentMethod?.replace('_', ' ') || 'Not specified'}</dd>
                     </div>
                     <div>
                       <dt className="text-sm font-medium text-gray-500">Status</dt>
@@ -533,20 +461,20 @@ const OrderDetail = () => {
                   <h3 className="text-lg font-medium text-gray-900 mb-4">Billing Address</h3>
                   <div className="bg-gray-50 p-4 rounded-lg">
                     <p className="text-sm text-gray-900">
-                      {order.billingAddress.firstName} {order.billingAddress.lastName}
+                      {order.billingAddress?.firstName} {order.billingAddress?.lastName}
                     </p>
-                    {order.billingAddress.company && (
+                    {order.billingAddress?.company && (
                       <p className="text-sm text-gray-900">{order.billingAddress.company}</p>
                     )}
-                    <p className="text-sm text-gray-900">{order.billingAddress.address1}</p>
-                    {order.billingAddress.address2 && (
+                    <p className="text-sm text-gray-900">{order.billingAddress?.address1}</p>
+                    {order.billingAddress?.address2 && (
                       <p className="text-sm text-gray-900">{order.billingAddress.address2}</p>
                     )}
                     <p className="text-sm text-gray-900">
-                      {order.billingAddress.city}, {order.billingAddress.state} {order.billingAddress.zipCode}
+                      {order.billingAddress?.city}, {order.billingAddress?.state} {order.billingAddress?.zipCode}
                     </p>
-                    <p className="text-sm text-gray-900">{order.billingAddress.country}</p>
-                    <p className="text-sm text-gray-900">{order.billingAddress.phone}</p>
+                    <p className="text-sm text-gray-900">{order.billingAddress?.country}</p>
+                    <p className="text-sm text-gray-900">{order.billingAddress?.phone}</p>
                   </div>
                 </div>
               </div>

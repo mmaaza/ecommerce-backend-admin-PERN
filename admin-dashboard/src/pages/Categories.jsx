@@ -30,8 +30,14 @@ const Categories = () => {
     setLoading(true);
     try {
       const response = await api.get('/categories');
-      // Ensure we always have an array, even if API returns null/undefined
-      setCategories(Array.isArray(response.data?.data) ? response.data.data : []);
+      
+      // Handle the API response structure according to documentation
+      if (response.data?.success && response.data?.data) {
+        setCategories(Array.isArray(response.data.data) ? response.data.data : []);
+      } else {
+        // Fallback for different response structure
+        setCategories(response.data?.data || []);
+      }
     } catch (error) {
       console.error('Error fetching categories:', error);
       toast.error('Failed to fetch categories');
@@ -170,6 +176,9 @@ const Categories = () => {
                   <div className="flex items-center space-x-4 mt-2 text-xs text-gray-500">
                     <span>{category.products?.length || 0} products</span>
                     <span>Created {formatDate(category.createdAt)}</span>
+                    {category.sortOrder && (
+                      <span>Sort: {category.sortOrder}</span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -289,6 +298,22 @@ const Categories = () => {
                 Delete Selected
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Results Summary */}
+      {!loading && searchTerm && (
+        <div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
+          <div className="text-sm text-gray-600">
+            {categories.length > 0 ? (
+              <>
+                Found <span className="font-medium">{categories.length}</span> categories
+                matching "<span className="font-medium">{searchTerm}</span>"
+              </>
+            ) : (
+              'No categories found matching your search'
+            )}
           </div>
         </div>
       )}
