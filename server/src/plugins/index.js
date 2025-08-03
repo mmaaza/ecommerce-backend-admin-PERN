@@ -105,6 +105,12 @@ class PluginManager {
 
       const routes = plugin.getRoutes();
       
+      // Skip if routes is not an array or is empty
+      if (!routes || !Array.isArray(routes) || routes.length === 0) {
+        console.log(`No routes to register for plugin ${name}`);
+        continue;
+      }
+      
       for (const route of routes) {
         try {
           const { path, router, middleware = [] } = route;
@@ -133,6 +139,12 @@ class PluginManager {
       if (!plugin.isEnabled()) continue;
 
       const middleware = plugin.getMiddleware();
+      
+      // Skip if middleware is not an array or is empty
+      if (!middleware || !Array.isArray(middleware) || middleware.length === 0) {
+        console.log(`No middleware to register for plugin ${name}`);
+        continue;
+      }
       
       for (const mw of middleware) {
         try {
@@ -231,7 +243,46 @@ class PluginManager {
    * @returns {Array} Array of plugin information objects
    */
   getPluginsInfo() {
-    return Array.from(this.plugins.values()).map(plugin => plugin.getInfo());
+    return Array.from(this.plugins.values()).map(plugin => {
+      const info = plugin.getInfo();
+      return {
+        ...info,
+        core: this.isCorePlugin(plugin.name),
+        description: this.getPluginDescription(plugin.name)
+      };
+    });
+  }
+
+  /**
+   * Check if a plugin is a core plugin
+   * @param {string} name - Plugin name
+   * @returns {boolean} Whether plugin is core
+   */
+  isCorePlugin(name) {
+    const corePlugins = ['inventory', 'search', 'media', 'email'];
+    return corePlugins.includes(name);
+  }
+
+  /**
+   * Get plugin description
+   * @param {string} name - Plugin name
+   * @returns {string} Plugin description
+   */
+  getPluginDescription(name) {
+    const descriptions = {
+      inventory: 'Track stock levels, set low stock alerts, and manage inventory across multiple locations.',
+      search: 'Advanced product search with filters, sorting, and search suggestions.',
+      media: 'File upload and management with image processing and optimization.',
+      email: 'Email notifications and templates for order confirmations and marketing.',
+      reviews: 'Allow customers to leave reviews and ratings for products.',
+      coupons: 'Create and manage discount codes, promotional offers, and special deals.',
+      seo: 'Search engine optimization tools including meta tags, sitemaps, and structured data.',
+      social: 'Integrate with social media platforms for sharing and marketing.',
+      analytics: 'Enhanced analytics and reporting with detailed insights and custom dashboards.',
+      shipping: 'Flexible shipping options with multiple carriers and rate calculations.',
+      payments: 'Multiple payment gateway integrations with secure transaction processing.'
+    };
+    return descriptions[name] || 'No description available';
   }
 
   /**

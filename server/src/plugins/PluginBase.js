@@ -147,12 +147,17 @@ class PluginBase {
   async checkDependencies() {
     for (const dependency of this.dependencies) {
       // Check if required plugin is loaded and enabled
-      if (this.app.pluginManager) {
+      if (this.app && this.app.pluginManager) {
         const depPlugin = this.app.pluginManager.getPlugin(dependency);
         if (!depPlugin || !depPlugin.enabled) {
           console.warn(`Plugin ${this.name} requires ${dependency} but it's not available`);
           return false;
         }
+      } else {
+        // If app or pluginManager is not available yet, skip dependency check
+        // This will be checked again after initialization
+        console.log(`Skipping dependency check for ${this.name} - app not initialized yet`);
+        return true;
       }
     }
     return true;

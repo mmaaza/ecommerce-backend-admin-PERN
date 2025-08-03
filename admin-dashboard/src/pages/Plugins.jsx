@@ -4,6 +4,7 @@ import {
   CogIcon, InformationCircleIcon, ExclamationTriangleIcon
 } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
+import api from '../services/api';
 
 const Plugins = () => {
   const [plugins, setPlugins] = useState([]);
@@ -11,105 +12,6 @@ const Plugins = () => {
   const [selectedPlugin, setSelectedPlugin] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
 
-  // Mock plugins data
-  const mockPlugins = [
-    {
-      id: 'inventory',
-      name: 'Inventory Management',
-      description: 'Track stock levels, set low stock alerts, and manage inventory across multiple locations.',
-      version: '1.0.0',
-      enabled: true,
-      core: true,
-      category: 'Core',
-      author: 'Ecommerce Module',
-      dependencies: [],
-      settings: {
-        lowStockThreshold: 10,
-        autoReorder: false,
-        reorderPoint: 5
-      }
-    },
-    {
-      id: 'reviews',
-      name: 'Product Reviews',
-      description: 'Allow customers to leave reviews and ratings for products.',
-      version: '1.0.0',
-      enabled: true,
-      core: false,
-      category: 'Optional',
-      author: 'Ecommerce Module',
-      dependencies: [],
-      settings: {
-        requireApproval: true,
-        allowAnonymous: false,
-        maxRating: 5
-      }
-    },
-    {
-      id: 'coupons',
-      name: 'Coupons & Discounts',
-      description: 'Create and manage discount codes, promotional offers, and special deals.',
-      version: '1.0.0',
-      enabled: false,
-      core: false,
-      category: 'Optional',
-      author: 'Ecommerce Module',
-      dependencies: [],
-      settings: {
-        maxUses: 100,
-        expiryDays: 30,
-        minimumOrder: 0
-      }
-    },
-    {
-      id: 'analytics',
-      name: 'Advanced Analytics',
-      description: 'Enhanced analytics and reporting with detailed insights and custom dashboards.',
-      version: '1.0.0',
-      enabled: false,
-      core: false,
-      category: 'Optional',
-      author: 'Ecommerce Module',
-      dependencies: [],
-      settings: {
-        trackUserBehavior: true,
-        enableHeatmaps: false,
-        dataRetention: 90
-      }
-    },
-    {
-      id: 'seo',
-      name: 'SEO Optimization',
-      description: 'Search engine optimization tools including meta tags, sitemaps, and structured data.',
-      version: '1.0.0',
-      enabled: false,
-      core: false,
-      category: 'Optional',
-      author: 'Ecommerce Module',
-      dependencies: [],
-      settings: {
-        autoGenerateMeta: true,
-        enableSitemap: true,
-        structuredData: true
-      }
-    },
-    {
-      id: 'social',
-      name: 'Social Media Integration',
-      description: 'Integrate with social media platforms for sharing and marketing.',
-      version: '1.0.0',
-      enabled: false,
-      core: false,
-      category: 'Optional',
-      author: 'Ecommerce Module',
-      dependencies: [],
-      settings: {
-        facebookPixel: '',
-        googleAnalytics: '',
-        twitterCard: true
-      }
-    }
-  ];
 
   useEffect(() => {
     loadPlugins();
@@ -118,52 +20,54 @@ const Plugins = () => {
   const loadPlugins = async () => {
     try {
       setLoading(true);
-      // In a real app, this would fetch from API
-      // const response = await api.get('/plugins');
-      // setPlugins(response.data);
-      setPlugins(mockPlugins);
+      const response = await api.get('/plugins');
+      setPlugins(response.data.data || []);
     } catch (error) {
+      console.error('Error loading plugins:', error);
       toast.error('Failed to load plugins');
     } finally {
       setLoading(false);
     }
   };
 
-  const togglePlugin = async (pluginId, enabled) => {
+  const togglePlugin = async (pluginName, enabled) => {
     try {
       setLoading(true);
-      // In a real app, this would call API
-      // await api.put(`/plugins/${pluginId}/toggle`, { enabled });
+      const action = enabled ? 'disable' : 'enable';
+      await api.post(`/plugins/${pluginName}/${action}`);
       
       setPlugins(plugins.map(plugin => 
-        plugin.id === pluginId 
-          ? { ...plugin, enabled: !plugin.enabled }
+        plugin.name === pluginName 
+          ? { ...plugin, enabled: !enabled }
           : plugin
       ));
       
-      toast.success(`Plugin ${enabled ? 'enabled' : 'disabled'} successfully`);
+      toast.success(`Plugin ${enabled ? 'disabled' : 'enabled'} successfully`);
     } catch (error) {
+      console.error('Error toggling plugin:', error);
       toast.error('Failed to update plugin status');
     } finally {
       setLoading(false);
     }
   };
 
-  const updatePluginSettings = async (pluginId, settings) => {
+  const updatePluginSettings = async (pluginName, settings) => {
     try {
       setLoading(true);
-      // In a real app, this would call API
-      // await api.put(`/plugins/${pluginId}/settings`, settings);
+      // For now, we'll just update the local state
+      // In a real implementation, you'd call an API endpoint
+      // await api.put(`/plugins/${pluginName}/settings`, settings);
       
       setPlugins(plugins.map(plugin => 
-        plugin.id === pluginId 
-          ? { ...plugin, settings: { ...plugin.settings, ...settings } }
+        plugin.name === pluginName 
+          ? { ...plugin, config: { ...plugin.config, ...settings } }
           : plugin
       ));
       
       toast.success('Plugin settings updated successfully');
       setShowSettings(false);
     } catch (error) {
+      console.error('Error updating plugin settings:', error);
       toast.error('Failed to update plugin settings');
     } finally {
       setLoading(false);
@@ -180,7 +84,7 @@ const Plugins = () => {
             </div>
             <div>
               <h3 className="text-lg font-semibold text-gray-900">{plugin.name}</h3>
-              <p className="text-sm text-gray-600">{plugin.description}</p>
+              <p className="text-sm text-gray-600">{plugin.description || 'No description available'}</p>
             </div>
           </div>
           <div className="flex items-center space-x-2">
@@ -202,8 +106,8 @@ const Plugins = () => {
         <div className="mt-4 flex items-center justify-between">
           <div className="flex items-center space-x-4 text-sm text-gray-500">
             <span>Version {plugin.version}</span>
-            <span>by {plugin.author}</span>
-            <span>{plugin.category}</span>
+            <span>by Ecommerce Module</span>
+            <span>{plugin.core ? 'Core' : 'Optional'}</span>
           </div>
           
           <div className="flex items-center space-x-2">
@@ -220,7 +124,7 @@ const Plugins = () => {
             
             {!plugin.core && (
               <button
-                onClick={() => togglePlugin(plugin.id, plugin.enabled)}
+                onClick={() => togglePlugin(plugin.name, plugin.enabled)}
                 disabled={loading}
                 className={`inline-flex items-center px-3 py-1.5 border shadow-sm text-xs font-medium rounded focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 ${
                   plugin.enabled
@@ -244,7 +148,7 @@ const Plugins = () => {
           </div>
         </div>
 
-        {plugin.dependencies.length > 0 && (
+        {plugin.dependencies && plugin.dependencies.length > 0 && (
           <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
             <div className="flex items-center">
               <ExclamationTriangleIcon className="h-5 w-5 text-yellow-400 mr-2" />
@@ -259,11 +163,11 @@ const Plugins = () => {
   );
 
   const PluginSettingsModal = () => {
-    const [settings, setSettings] = useState(selectedPlugin?.settings || {});
+    const [settings, setSettings] = useState(selectedPlugin?.config || {});
 
     useEffect(() => {
       if (selectedPlugin) {
-        setSettings(selectedPlugin.settings || {});
+        setSettings(selectedPlugin.config || {});
       }
     }, [selectedPlugin]);
 
@@ -271,7 +175,7 @@ const Plugins = () => {
 
     const handleSave = () => {
       if (selectedPlugin) {
-        updatePluginSettings(selectedPlugin.id, settings);
+        updatePluginSettings(selectedPlugin.name, settings);
       }
     };
 
@@ -383,7 +287,7 @@ const Plugins = () => {
         </div>
         <div className="p-6 space-y-4">
           {plugins.filter(p => p.core).map(plugin => (
-            <PluginCard key={plugin.id} plugin={plugin} />
+            <PluginCard key={plugin.name} plugin={plugin} />
           ))}
         </div>
       </div>
@@ -397,7 +301,7 @@ const Plugins = () => {
         </div>
         <div className="p-6 space-y-4">
           {plugins.filter(p => !p.core).map(plugin => (
-            <PluginCard key={plugin.id} plugin={plugin} />
+            <PluginCard key={plugin.name} plugin={plugin} />
           ))}
         </div>
       </div>

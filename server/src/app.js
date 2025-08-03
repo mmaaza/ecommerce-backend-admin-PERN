@@ -105,6 +105,9 @@ async function initializeApp() {
     const pluginManager = new PluginManager();
     await pluginManager.loadPlugins(app, sequelize);
     
+    // Make plugin manager available to routes
+    app.set('pluginManager', pluginManager);
+    
     console.log('Database and plugins initialized successfully');
   } catch (error) {
     console.error('Failed to initialize app:', error);
