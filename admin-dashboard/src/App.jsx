@@ -9,6 +9,9 @@ import Products from './pages/Products.jsx';
 import Categories from './pages/Categories.jsx';
 import Orders from './pages/Orders.jsx';
 import Customers from './pages/Customers.jsx';
+import Analytics from './pages/Analytics.jsx';
+import Settings from './pages/Settings.jsx';
+import Plugins from './pages/Plugins.jsx';
 
 // Protected route component
 const ProtectedRoute = ({ children }) => {
@@ -114,6 +117,36 @@ const AppContent = () => {
               <ProtectedRoute>
                 <Layout>
                   <Customers />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/analytics"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <Analytics />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <Settings />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/plugins"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <Plugins />
                 </Layout>
               </ProtectedRoute>
             }
