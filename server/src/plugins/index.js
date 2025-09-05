@@ -11,6 +11,61 @@ class PluginManager {
     this.plugins = new Map();
     this.enabledPlugins = process.env.PLUGINS_ENABLED?.split(',') || [];
     this.pluginDirs = ['core', 'optional'];
+    this.availablePlugins = new Map(); // Store all available plugins info
+  }
+
+  /**
+   * Discover all available plugins
+   */
+  discoverPlugins() {
+    console.log('Discovering available plugins...');
+    
+    for (const dir of this.pluginDirs) {
+      const pluginPath = path.join(__dirname, dir);
+      
+      if (fs.existsSync(pluginPath)) {
+        const plugins = fs.readdirSync(pluginPath, { withFileTypes: true })
+          .filter(dirent => dirent.isDirectory())
+          .map(dirent => dirent.name);
+        
+        for (const plugin of plugins) {
+          const pluginFullPath = path.join(pluginPath, plugin);
+          const pluginIndexPath = path.join(pluginFullPath, 'index.js');
+          
+          if (fs.existsSync(pluginIndexPath)) {
+            try {
+              // Get basic plugin info without loading the full plugin
+              const pluginInfo = this.getPluginInfoFromPath(pluginFullPath, dir);
+              this.availablePlugins.set(plugin, pluginInfo);
+            } catch (error) {
+              console.warn(`Failed to get info for plugin ${plugin}:`, error);
+            }
+          }
+        }
+      }
+    }
+    
+    console.log(`Discovered ${this.availablePlugins.size} available plugins`);
+  }
+
+  /**
+   * Get basic plugin information from plugin path
+   */
+  getPluginInfoFromPath(pluginPath, dir) {
+    const pluginName = path.basename(pluginPath);
+    const isCore = dir === 'core';
+    const isEnabled = isCore || this.enabledPlugins.includes(pluginName);
+    
+    return {
+      name: pluginName,
+      core: isCore,
+      enabled: isEnabled,
+      loaded: false,
+      version: '1.0.0', // Default version
+      description: this.getPluginDescription(pluginName),
+      dependencies: [],
+      config: {}
+    };
   }
 
   /**
@@ -25,6 +80,9 @@ class PluginManager {
     this.app = app;
     this.db = db;
     app.pluginManager = this;
+
+    // Discover all available plugins first
+    this.discoverPlugins();
 
     for (const dir of this.pluginDirs) {
       const pluginPath = path.join(__dirname, dir);
@@ -51,10 +109,34 @@ class PluginManager {
   }
 
   /**
+   * Load a specific plugin by name
+   * @param {string} name - Plugin name
+   * @returns {Promise<boolean>} Success status
+   */
+  async loadPluginByName(name) {
+    // Find the plugin directory
+    for (const dir of this.pluginDirs) {
+      const pluginPath = path.join(__dirname, dir, name);
+      
+      if (fs.existsSync(pluginPath)) {
+        const success = await this.loadPlugin(pluginPath, this.app, this.db);
+        if (success) {
+          // Re-register routes and middleware for the newly loaded plugin
+          await this.registerPluginRoutes(this.app);
+          await this.registerPluginMiddleware(this.app);
+        }
+        return success;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Load a specific plugin
    * @param {string} pluginPath - Path to plugin directory
    * @param {Object} app - Express app instance
    * @param {Object} db - Database instance (Sequelize)
+   * @returns {Promise<boolean>} Success status
    */
   async loadPlugin(pluginPath, app, db) {
     try {
@@ -62,7 +144,7 @@ class PluginManager {
       
       if (!fs.existsSync(pluginIndexPath)) {
         console.warn(`Plugin index not found at ${pluginIndexPath}`);
-        return;
+        return false;
       }
 
       // Load plugin class
@@ -71,7 +153,7 @@ class PluginManager {
       // Check if it extends PluginBase
       if (!PluginClass.prototype || !(PluginClass.prototype instanceof PluginBase)) {
         console.warn(`Plugin at ${pluginPath} does not extend PluginBase`);
-        return;
+        return false;
       }
 
       // Create plugin instance
@@ -80,7 +162,7 @@ class PluginManager {
       // Check dependencies before initializing
       if (!(await plugin.checkDependencies())) {
         console.warn(`Plugin ${plugin.name} dependencies not satisfied, skipping`);
-        return;
+        return false;
       }
 
       // Initialize the plugin
@@ -90,8 +172,10 @@ class PluginManager {
       this.plugins.set(plugin.name, plugin);
       
       console.log(`Plugin ${plugin.name} v${plugin.version} loaded successfully`);
+      return true;
     } catch (error) {
       console.error(`Failed to load plugin at ${pluginPath}:`, error);
+      return false;
     }
   }
 
@@ -187,12 +271,30 @@ class PluginManager {
   /**
    * Enable a plugin
    * @param {string} name - Plugin name
-   * @returns {boolean} Success status
+   * @returns {Promise<boolean>} Success status
    */
-  enablePlugin(name) {
-    const plugin = this.getPlugin(name);
+  async enablePlugin(name) {
+    let plugin = this.getPlugin(name);
+    
+    // If plugin is not loaded, try to load it first
+    if (!plugin) {
+      const success = await this.loadPluginByName(name);
+      if (!success) {
+        return false;
+      }
+      plugin = this.getPlugin(name);
+    }
+    
     if (plugin) {
       plugin.enable();
+      
+      // Update the available plugins info
+      const pluginInfo = this.availablePlugins.get(name);
+      if (pluginInfo) {
+        pluginInfo.enabled = true;
+        pluginInfo.loaded = true;
+      }
+      
       return true;
     }
     return false;
@@ -207,6 +309,13 @@ class PluginManager {
     const plugin = this.getPlugin(name);
     if (plugin) {
       plugin.disable();
+      
+      // Update the available plugins info
+      const pluginInfo = this.availablePlugins.get(name);
+      if (pluginInfo) {
+        pluginInfo.enabled = false;
+      }
+      
       return true;
     }
     return false;
@@ -243,14 +352,35 @@ class PluginManager {
    * @returns {Array} Array of plugin information objects
    */
   getPluginsInfo() {
-    return Array.from(this.plugins.values()).map(plugin => {
-      const info = plugin.getInfo();
-      return {
-        ...info,
-        core: this.isCorePlugin(plugin.name),
-        description: this.getPluginDescription(plugin.name)
-      };
-    });
+    const pluginsInfo = [];
+    
+    // Add information for all available plugins
+    for (const [name, pluginInfo] of this.availablePlugins) {
+      const loadedPlugin = this.plugins.get(name);
+      
+      if (loadedPlugin) {
+        // Plugin is loaded, get full info
+        const info = loadedPlugin.getInfo();
+        pluginsInfo.push({
+          ...info,
+          core: this.isCorePlugin(name),
+          description: this.getPluginDescription(name),
+          loaded: true,
+          enabled: loadedPlugin.isEnabled()
+        });
+      } else {
+        // Plugin is not loaded, use basic info
+        pluginsInfo.push({
+          ...pluginInfo,
+          core: this.isCorePlugin(name),
+          description: this.getPluginDescription(name),
+          loaded: false,
+          enabled: pluginInfo.enabled
+        });
+      }
+    }
+    
+    return pluginsInfo;
   }
 
   /**

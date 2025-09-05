@@ -20,7 +20,8 @@ router.post('/calculate', [
     }
 
     const { items, address, subtotal, weight } = req.body;
-    const shippingPlugin = req.app.locals.plugins.get('shipping');
+    const pluginManager = req.app.pluginManager;
+    const shippingPlugin = pluginManager.getPlugin('shipping');
     
     const orderData = { items, subtotal, weight };
     const rates = await shippingPlugin.calculateShippingRates(orderData, address);
@@ -43,7 +44,8 @@ router.post('/calculate', [
 router.get('/methods', async (req, res) => {
   try {
     const { active } = req.query;
-    const shippingPlugin = req.app.locals.plugins.get('shipping');
+    const pluginManager = req.app.pluginManager;
+    const shippingPlugin = pluginManager.getPlugin('shipping');
     
     const where = {};
     if (active !== undefined) {
@@ -85,7 +87,8 @@ router.post('/methods', [
       });
     }
 
-    const shippingPlugin = req.app.locals.plugins.get('shipping');
+    const pluginManager = req.app.pluginManager;
+    const shippingPlugin = pluginManager.getPlugin('shipping');
     const method = await shippingPlugin.createShippingMethod(req.body);
     
     res.json({

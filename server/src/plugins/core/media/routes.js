@@ -6,7 +6,7 @@ const path = require('path');
 
 // Upload single file
 router.post('/upload', auth, (req, res) => {
-  const pluginManager = req.app.get('pluginManager');
+  const pluginManager = req.app.pluginManager;
   const mediaPlugin = pluginManager.plugins.get('media');
   
   if (!mediaPlugin) {
@@ -51,7 +51,7 @@ router.post('/upload', auth, (req, res) => {
 
 // Upload multiple files
 router.post('/upload-multiple', auth, (req, res) => {
-  const pluginManager = req.app.get('pluginManager');
+  const pluginManager = req.app.pluginManager;
   const mediaPlugin = pluginManager.plugins.get('media');
   
   if (!mediaPlugin) {

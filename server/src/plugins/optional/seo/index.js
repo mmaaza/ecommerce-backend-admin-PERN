@@ -13,8 +13,10 @@ class SEOPlugin extends PluginBase {
     super.initialize(app, db);
     this.SEOMeta = this.createSEOMetaModel(db);
     this.Sitemap = this.createSitemapModel(db);
-    await this.SEOMeta.sync();
-    await this.Sitemap.sync();
+    
+    // Force sync to create tables with proper structure
+    await this.SEOMeta.sync({ force: false });
+    await this.Sitemap.sync({ force: false });
     
     const seoRoutes = require('./routes');
     app.use('/api/seo', seoRoutes);

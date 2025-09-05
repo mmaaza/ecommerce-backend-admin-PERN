@@ -6,7 +6,7 @@ const { body, validationResult } = require('express-validator');
 // Get all coupons
 router.get('/', auth, async (req, res) => {
   try {
-    const pluginManager = req.app.get('pluginManager');
+    const pluginManager = req.app.pluginManager;
     const couponsPlugin = pluginManager.plugins.get('coupons');
     
     if (!couponsPlugin) {
@@ -40,7 +40,7 @@ router.get('/', auth, async (req, res) => {
 router.get('/:id', auth, async (req, res) => {
   try {
     const { id } = req.params;
-    const pluginManager = req.app.get('pluginManager');
+    const pluginManager = req.app.pluginManager;
     const couponsPlugin = pluginManager.plugins.get('coupons');
     
     if (!couponsPlugin) {
@@ -82,7 +82,7 @@ router.post('/', auth, [
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const pluginManager = req.app.get('pluginManager');
+    const pluginManager = req.app.pluginManager;
     const couponsPlugin = pluginManager.plugins.get('coupons');
     
     if (!couponsPlugin) {

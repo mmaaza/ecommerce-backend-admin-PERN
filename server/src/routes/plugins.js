@@ -66,7 +66,7 @@ router.get('/:pluginName', (req, res) => {
 });
 
 // Enable a plugin
-router.post('/:pluginName/enable', (req, res) => {
+router.post('/:pluginName/enable', async (req, res) => {
   try {
     const { pluginName } = req.params;
     const pluginManager = req.app.pluginManager;
@@ -78,12 +78,12 @@ router.post('/:pluginName/enable', (req, res) => {
       });
     }
 
-    const success = pluginManager.enablePlugin(pluginName);
+    const success = await pluginManager.enablePlugin(pluginName);
     
     if (!success) {
       return res.status(404).json({
         success: false,
-        error: 'Plugin not found'
+        error: 'Plugin not found or failed to enable'
       });
     }
 
@@ -100,7 +100,7 @@ router.post('/:pluginName/enable', (req, res) => {
 });
 
 // Disable a plugin
-router.post('/:pluginName/disable', (req, res) => {
+router.post('/:pluginName/disable', async (req, res) => {
   try {
     const { pluginName } = req.params;
     const pluginManager = req.app.pluginManager;
